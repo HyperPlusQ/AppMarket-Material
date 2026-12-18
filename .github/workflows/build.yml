@@ -45,8 +45,8 @@ jobs:
         shell: bash
         run: |
           VERSION=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2)
-          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match APP_VERSION_NAME=$VERSION in gradle.properties"
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ] && [ "$GITHUB_REF_NAME" != "v$VERSION-material" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match APP_VERSION_NAME=$VERSION or its -material variant"
             exit 1
           fi
 
