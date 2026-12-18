@@ -1,6 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
-rootProject.name = "AppMarket"
+rootProject.name = "AppMarket-Material"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
@@ -40,7 +40,5 @@ plugins {
 
 include(":domain")
 include(":data")
-include(":compat:coui-shader")
 include(":app:shared")
 include(":app:android")
-include(":app:desktop")

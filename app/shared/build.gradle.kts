@@ -41,12 +41,6 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(projects.domain)
-            api(libs.coui.ui)
-            implementation(libs.coui.blur)
-            implementation(libs.coui.icons)
-            implementation(libs.coui.preference)
-            implementation(libs.coui.nav)
-            implementation(libs.coui.squircle)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime)
             implementation(libs.androidx.navigationevent)
@@ -59,7 +53,6 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.compose.media.player)
             implementation(libs.ktor.client.core)
         }
 
@@ -101,16 +94,5 @@ val generateVersionInfo = tasks.register<GenerateVersionInfoTask>("generateVersi
 
 tasks.named("generateComposeResClass").configure {
     dependsOn(generateVersionInfo)
-}
-
-configurations.configureEach {
-    if (name.startsWith("desktop", ignoreCase = true)) {
-        resolutionStrategy.dependencySubstitution {
-            substitute(module("io.github.suqi8.coui.kmp:coui-shader"))
-                .using(project(":compat:coui-shader"))
-            substitute(module("io.github.suqi8.coui.kmp:coui-shader-desktop"))
-                .using(project(":compat:coui-shader"))
-        }
-    }
 }
 

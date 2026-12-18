@@ -7,6 +7,10 @@ androidx-datastore = "1.2.1"
 androidx-lifecycle = "2.11.0"
 androidx-navigationevent = "1.1.2"
 androidx-splashscreen = "1.2.0"
+androidx-compose-bom = "2026.12.00"
+material3 = "1.5.0"
+material-icons = "1.7.8"
+material-color-utilities = "1.14.0"
 coil = "3.6.1"
 compose-media-player = "0.11.4"
 compose-multiplatform = "1.12.0"
@@ -16,7 +20,6 @@ kotlinx-datetime = "0.8.0"
 kotlinx-serialization = "1.11.0"
 ktor = "3.5.2"
 koin = "4.2.2"
-coui = "2.1.0"
 hiddenapibypass = "6.1"
 rikka-shizuku = "13.1.5"
 focus-api = "1.4"
@@ -29,6 +32,10 @@ androidx-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:life
 androidx-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-navigationevent = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "androidx-navigationevent" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "androidx-splashscreen" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "androidx-compose-bom" }
+androidx-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+androidx-material-icons = { module = "androidx.compose.material:material-icons-extended", version.ref = "material-icons" }
+androidx-material-color-utilities = { module = "com.google.android.material:material", version.ref = "material-color-utilities" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-singleton = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
 compose-media-player = { module = "io.github.kdroidfilter:composemediaplayer", version.ref = "compose-media-player" }
@@ -46,12 +53,6 @@ ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
-coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur", version.ref = "coui" }
-coui-icons = { module = "io.github.suqi8.coui.kmp:coui-icons", version.ref = "coui" }
-coui-nav = { module = "io.github.suqi8.coui.kmp:coui-nav", version.ref = "coui" }
-coui-squircle = { module = "io.github.suqi8.coui.kmp:coui-squircle", version.ref = "coui" }
-coui-preference = { module = "io.github.suqi8.coui.kmp:coui-preference", version.ref = "coui" }
-coui-ui = { module = "io.github.suqi8.coui.kmp:coui-ui", version.ref = "coui" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
 rikka-shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "rikka-shizuku" }
 rikka-shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "rikka-shizuku" }

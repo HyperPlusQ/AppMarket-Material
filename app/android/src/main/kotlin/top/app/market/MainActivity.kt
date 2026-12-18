@@ -1,4 +1,4 @@
-﻿package top.app.market
+package top.app.market
 
 import android.content.Intent
 import android.graphics.Color
@@ -22,6 +22,7 @@ import top.app.market.domain.repository.ThemePreferencesRepository
 import top.app.market.domain.model.theme.ThemeColorMode
 import top.app.market.domain.repository.UpdatePreferencesRepository
 import top.app.market.platform.AndroidPermissionCoordinator
+import top.app.market.ui.MarketApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -76,7 +77,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val preferencesReady by updatePreferences.initialized.collectAsState()
             val themePreferencesReady by themePreferences.initialized.collectAsState()
             if (preferencesReady && themePreferencesReady) {
-                App(
+                MarketApp(
                     externalDetailLink = detailRequest?.link,
                     externalDetailQuery = detailRequest?.encodedQuery,
                     onExternalDetailConsumed = { consumed ->

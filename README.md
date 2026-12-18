@@ -1,13 +1,13 @@
-# AppMarket
+# AppMarket Material
 
-基于 **Kotlin Multiplatform** 的现代化跨平台应用商店，支持 **Android** 与 **Desktop (JVM)**。采用 **COUI（ColorOS 17 设计风格）**，结合实时材质模糊与流畅物理动效，聚合多家主流应用源。
+基于 **Kotlin Multiplatform** 的 Android 应用商店客户端。UI 完全由 **Android 原生 Jetpack Compose + Material 3 Expressive** 组件实现，聚合多家主流应用源。
 
-> 本项目基于原项目二次开发，原版链接：[YXBwbWFya2V0/AppMarket](https://github.com/YXBwbWFya2V0/AppMarket)
+> 本项目 fork 自 [HSSkyBoy/AppMarket](https://github.com/HSSkyBoy/AppMarket)，并将原 COUI / ColorOS 17 界面替换为 Android 原生 Material 3 Expressive 界面。
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-blue.svg?logo=kotlin)](https://kotlinlang.org)
-[![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0-blue?logo=jetpackcompose)](https://github.com/JetBrains/compose-multiplatform)
-[![COUI](https://img.shields.io/badge/UI-COUI%202.1.0-0A59F7.svg)](https://github.com/suqi8/coui)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-green.svg)](https://github.com/HSSkyBoy/AppMarket)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.12.0-blue?logo=jetpackcompose)](https://developer.android.com/compose)
+[![Material 3 Expressive](https://img.shields.io/badge/UI-Material%203%20Expressive-6750A4.svg)](https://m3.material.io/)
+[![Platform](https://img.shields.io/badge/Platform-Android-green.svg)](https://github.com/HSSkyBoy/AppMarket)
 [![Android Min SDK](<https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-brightgreen.svg?logo=android>)](https://android.com)
 [![JDK](https://img.shields.io/badge/JDK-21--25-orange.svg?logo=openjdk)](https://openjdk.org)
 
@@ -24,10 +24,21 @@
 
 ---
 
+## 界面预览
+
+| 今日 | 应用中心 | 设置 |
+| :---: | :---: | :---: |
+| ![今日](docs/screenshots/home.webp) | ![应用](docs/screenshots/apps.webp) | ![设置](docs/screenshots/settings.webp) |
+
+界面基于 Android 原生 Jetpack Compose 与 Material 3 Expressive：宽屏使用 `WideNavigationRail`，窄屏使用 `ShortNavigationBar`，并支持动态配色、自定义主色与 AMOLED 纯黑。
+
+---
+
 ## 目录
 
-- [AppMarket](#appmarket)
+- [AppMarket Material](#appmarket-material)
   - [目录](#目录)
+  - [界面预览](#界面预览)
   - [特性概览](#特性概览)
   - [支持的应用源](#支持的应用源)
   - [商店链接识别](#商店链接识别)
@@ -35,7 +46,6 @@
   - [编译与开发](#编译与开发)
     - [环境要求](#环境要求)
     - [常用命令](#常用命令)
-      - [Desktop 端](#desktop-端)
       - [Android 端](#android-端)
   - [运行要求](#运行要求)
   - [更新日志](#更新日志)
@@ -48,7 +58,7 @@
 
 - **多源聚合与自由定制**：聚合 13 个应用源（含酷安 CoolApk），支持独立为「搜索来源」、「更新来源」、「今日来源」以及「分区来源」指定不同的商店源，各取所长。
 - **游戏 / 应用分区浏览**：支持小米官方细分类、TapTap 榜单（热门 / 新品 / 热卖）、华为应用榜与游戏榜、OPPO 服务端动态分类、酷安应用/游戏榜，支持下拉刷新。
-- **COUI 17 视觉体系与主题自定义**：全面采用 COUI 2.1.0（ColorOS 17 设计语言）组件规范，支持实时材质模糊、莫奈取色（自定义主色 / 调色盘风格 / Material 3 2021·2025 规格）、深浅色模式、AMOLED 纯黑、全局页面缩放、桌面端垂直滚动条与设置页顶栏搜索。
+- **Material 3 Expressive 视觉体系**：采用 Android 原生 Jetpack Compose 组件与 Material 3 Expressive 设计语言，包含大标题、动态配色、Expressive 形状与字体、自适应导航栏 / 导航轨、分组与筛选 Chip；支持深浅色模式与 AMOLED 纯黑。
 - **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。
 - **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 **Shizuku / Root 权限不可用时自动回退**（临时切换系统安装器或指定第三方安装器且不覆盖主设置）与**安装器来源归因伪装**。
 - **已安装应用管理**：支持在本地已安装应用列表中按应用名 / 包名搜索、切换显示系统应用，直达对应来源详情页或一键启动、复制包名与卸载。
@@ -63,7 +73,7 @@
 - **设备指纹与机型模拟**：内置预设及自定义 `MarketProfile`（机型、Android 版本、SDK、分辨率、区域等），解决特定厂商或生态专属应用不可见问题。
 - **系统生态深度优化**：支持小米 HyperOS 超级岛优化、焦点通知优化等。
 - **多语言**：简体中文、繁体中文（台湾 / 香港）、English，应用内可独立切换语言，不受系统语言限制。
-- **跨平台一致体验**：基于 Compose Multiplatform 打造，同时支持 Android 移动端与桌面端（Windows / macOS / Linux）。
+- **Android 原生体验**：UI 层仅使用 Android 原生 Jetpack Compose 与 Material 3 组件，不再依赖 COUI / Compose Multiplatform 桌面 UI。
 
 ---
 
@@ -159,7 +169,7 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 - **剪贴板识别**：进入应用（窗口获得焦点）时读取剪贴板，识别到商店链接就弹窗询问是否打开；同一链接只询问一次，可在 设置 中关闭「识别剪贴板中的商店链接」。Android 12 及以上读取剪贴板内容时系统会提示，因此仅在剪贴板内容变化时才读取。
 - **分享文案**：剪贴板里的整段文字（如「【微信】快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。
 - **短链接**：华为应用市场「复制链接」得到的短链接（`url.cloud.huawei.com/xxxx`）会联网展开（跟随 302 跳转）后再识别。只会展开这个已知短链域名，不会去访问剪贴板里的其他网址。
-- **分享**：应用详情页右上角 ⋮ 菜单的「分享」，内容为「应用名 + 统一格式链接」；Android 拉起系统分享面板，桌面端复制到剪贴板。
+- **分享**：应用详情页右上角 ⋮ 菜单的「分享」，内容为「应用名 + 统一格式链接」；Android 拉起系统分享面板。
 
 **统一格式**：`appmarket://details?id=<包名>&source=<来源标识>`，来源标识见上表。华为应用市场本身使用 `appmarket://details?id=`，因此不带 `source` 时按华为处理，两者相容。
 
@@ -236,24 +246,11 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 
 ### 环境要求
 
-- **JDK 21 ～ 25**（支持直接使用 **Microsoft Build of OpenJDK 25** 等 JDK 25 进行本机开发与 CI 构建；Android 与 Desktop 产物字节码目标固定为 **Java 21**，无需强制安装 JDK 21）
+- **JDK 21 ～ 25**（支持直接使用 **Microsoft Build of OpenJDK 25** 等 JDK 25 进行本机开发与 CI 构建；产物字节码目标固定为 **Java 21**）
 - **Android SDK**（编译 Android 客户端需要，`compileSdk = 37`, `minSdk = 28`）
 - **Gradle**（推荐使用项目自带的 Gradle Wrapper）
 
 ### 常用命令
-
-#### Desktop 端
-
-```bash
-# 快速编译检查桌面端与公共共享模块
-./gradlew :app:shared:compileKotlinDesktop
-
-# 本地直接运行桌面端客户端
-./gradlew :app:desktop:run
-
-# 打包当前操作系统格式的桌面安装包（dmg / deb / msi）
-./gradlew :app:desktop:packageDistributionForCurrentOS
-```
 
 #### Android 端
 
@@ -275,9 +272,6 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 | 平台        | 最低要求                                   | 推荐配置                                     |
 | :---------- | :----------------------------------------- | :------------------------------------------- |
 | **Android** | Android 9.0 (API 28) 以上                  | Android 12+，已授权 Shizuku 或具备 Root 权限 |
-| **Windows** | Windows 10 x64 / ARM64                     | 安装 JRE/JDK 21+                             |
-| **macOS**   | macOS 12 Monterey 以上                     | Apple Silicon (M系列) 或 Intel x86_64        |
-| **Linux**   | 主流现代发行版（Ubuntu 20.04+、Fedora 等） | 带有 X11 或 Wayland 环境                     |
 
 ---
 
@@ -289,8 +283,9 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 
 ## 开源引用
 
-- [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) - JetBrains 推出的声明式跨平台 UI 框架
-- [COUI](https://github.com/suqi8/coui) - 遵循 ColorOS 17 设计风格的 Compose Multiplatform UI 库
+- [Jetpack Compose](https://developer.android.com/compose) - Android 原生声明式 UI 工具包
+- [Material 3 Expressive](https://m3.material.io/) - Material Design 3 Expressive 设计体系
+- [AppMarket](https://github.com/HSSkyBoy/AppMarket) - 上游项目
 - [Ktor](https://github.com/ktorio/ktor) - 现代化异步多平台 HTTP 客户端
 - [Koin](https://github.com/InsertKoinIO/koin) - 轻量级依赖注入框架
 - [Coil](https://github.com/coil-kt/coil) - Kotlin Multiplatform 异步图片加载库
@@ -313,4 +308,3 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 
 本项目基于 [Apache License 2.0](LICENSE) 许可证开源。
 Copyright (c) 2026 Neko Beillc (HSSkyBoy) & AppMarket contributors.
-

@@ -1,13 +1,10 @@
-# AppMarket 架构设计文档
+# AppMarket Material 架构设计文档
 
-AppMarket 采用 **Clean Architecture + Kotlin Multiplatform** 分层架构，依赖方向严格单向收敛至 `domain`：
+AppMarket Material 采用 **Clean Architecture + Kotlin Multiplatform 数据/业务层 + Android 原生 UI** 分层架构，依赖方向严格单向收敛至 `domain`：
 
 ```text
-app:android  ---> app:shared ---> domain
-     \----------> data ---------> domain
-app:desktop  ---> app:shared ---> domain
-     \----------> data ---------> domain
-     \----------> compat:coui-shader (Desktop dependency substitution)
+app:android ---> app:shared ---> domain
+     \---------> data ---------> domain
 ```
 
 ---
@@ -18,18 +15,16 @@ app:desktop  ---> app:shared ---> domain
 | :--- | :--- |
 | `:domain` | 纯平台无关的领域模型（`AppSource`、`SourceCapabilities`、`MarketAppInfo`、`AppDetail`、`MarketLink`、`InstallerMode`、`InstallerFallbackMode`、`InstallerAttributionMode`、`ThemeColor*` 等）、策略解析器（如 `InstallerFallbackResolver`）与 Repository 契约。不依赖 Android、Compose、Ktor、DataStore 或 Koin。 |
 | `:data` | Repository 实现、本地持久化（DataStore Preferences + 文件缓存）、13 个应用源协议适配、纯客户端增量补丁合成引擎，以及 Android / Desktop 平台实现。通过 `dataModules` 暴露 Koin 装配图。 |
-| `:compat:coui-shader` | Desktop 端 Skiko `0.150.1` 兼容垫片，通过 Gradle `dependencySubstitution` 仅在 Desktop 配置下替换 `io.github.suqi8.coui.kmp:coui-shader(-desktop)`，桥接 COUI `RuntimeShader` / `RenderEffect` 与新版 Skiko API，Android 端不受影响。 |
-| `:app:shared` | 跨平台 Compose Multiplatform UI（基于 COUI 2.1.0）、页面导航（`NavDisplay`）、全部 ViewModel、Compose Resources 多语言资源与 `UiPlatform` 应用壳契约。 |
-| `:app:android` | Android `Application` / `MainActivity`、Manifest 商店链接 Intent Filter、前台安装服务（`InstallForegroundService`）、安装结果广播接收器与 Android Koin 组合根。 |
-| `:app:desktop` | JVM Desktop 窗口入口、原生分发打包配置（MSI / DEB / DMG + ProGuard 7.9.1）与 Desktop Koin 组合根。 |
+| `:app:shared` | 全部 ViewModel、Koin 装配、Compose Resources 多语言资源、图片/分享/权限等 `UiPlatform` 契约，以及 Android/JVM 平台实现；不包含业务 UI。 |
+| `:app:android` | Android `Application` / `MainActivity`、Manifest 商店链接 Intent Filter、前台安装服务（`InstallForegroundService`）、安装结果广播接收器、Android Koin 组合根，以及全部 Jetpack Compose + Material 3 Expressive UI（`ui/` 包）。 |
 
 ---
 
 ## 2. 依赖注入（Koin）
 
 - 所有有状态服务与 Repository 均通过构造器注入由 Koin 管理。
-- 应用入口（`app:android` / `app:desktop`）仅注册平台原生依赖（如 Android `Context`），再依次加载 `dataModules`、`uiPlatformModule` 与 `viewModelModule`。
-- 跨页面共享的状态（如 `AppUpdateViewModel`、主标签页各 ViewModel）由根组合层（`App.kt` / `AppNavigation.kt`）统一持有并向下透传，避免在 `NavDisplay` 子路由内重复创建独立实例。
+- 应用入口（`app:android`）仅注册平台原生依赖（如 Android `Context`），再依次加载 `dataModules`、`uiPlatformModule` 与 `viewModelModule`。
+- 跨页面共享的状态（如 `AppUpdateViewModel`、主标签页各 ViewModel）由根组合层（`ui/MarketApp.kt`）统一持有并向下透传，子页面通过导航回调切换，避免重复创建独立实例。
 
 ---
 
@@ -71,8 +66,10 @@ app:desktop  ---> app:shared ---> domain
 
 ---
 
-## 6. UI 架构与跨平台渲染
+## 6. UI 架构
 
-- **设计体系**：全面采用 **COUI 2.1.0（ColorOS 17）** 组件规范、实时材质模糊（`TopAppBarGlow`、`couiViewBlur`、`couiMaterialBlur`）与物理弹簧动效，详细组件与间距规则见 [CLAUDE.md](CLAUDE.md)。
-- **桌面端兼容**：`app:shared` 与 `app:desktop` 共用同一套 Compose UI 与 COUI 渲染，通过 `rememberIsWideScreen()` 自动切换 `NavigationRail` + `SmallTopAppBar`（宽屏）与底部导航 + 可折叠大标题 `TopAppBar`（窄屏），并为长列表提供 `CouiVerticalScrollBar`。
-- **可选悬浮液态底栏**：保留独立实现的 `FloatingBottomBar`（`ui/component/liquid/*`、`ui/component/animation/*`），默认关闭，可于主题设置按需启用。
+- **设计体系**：全部 UI 位于 `app/android/src/main/kotlin/top/app/market/ui/`，基于 **Jetpack Compose + Material 3 Expressive**（`MaterialExpressiveTheme`、`WideNavigationRail`、`ShortNavigationBar`、Expressive 字体与形状），不再使用 COUI 或 Compose Multiplatform 桌面 UI。详细规范见 [CLAUDE.md](CLAUDE.md)。
+- **主题**：`Theme.kt` 提供 `MarketTheme`，支持系统动态取色、内置配色、自定义主色、深浅色与 AMOLED 纯黑；`ThemeSettingsViewModel` 持久化用户选择。
+- **导航**：`MarketApp.kt` 管理主 Tab（今日 / 应用 / 更新 / 搜索 / 设置）及二级页面（应用详情、分类浏览、已安装/可更新/已保存/下载中、更新历史、忽略列表、关于等）。窄屏底部 `ShortNavigationBar`，宽屏使用 `WideNavigationRail`。
+- **页面组件**：`Components.kt` 提供 `MarketContentFrame`（宽屏最大宽度 1120dp 居中）、`MarketTopBar`、`MarketPageHeader`、`AppIcon`、`AppListRow`、`MarketCard`、空态与加载态；各业务页（`HomeScreen.kt`、`CategoryScreen.kt`、`DetailScreen.kt`、`LibraryScreens.kt`、`SettingsScreen.kt`）组合这些组件实现 M3E 页面。
+- **状态**：UI 只订阅 ViewModel 暴露的 `StateFlow`（`collectAsStateWithLifecycle`），并调用其 Action 方法；下载、安装、更新与持久化逻辑仍由现有 ViewModel / Repository 层完成。
