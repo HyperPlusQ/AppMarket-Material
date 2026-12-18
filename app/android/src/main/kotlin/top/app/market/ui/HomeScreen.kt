@@ -1,6 +1,7 @@
 package top.app.market.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,6 +42,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +79,7 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import top.app.market.domain.model.download.DownloadPhase
+import top.app.market.domain.model.market.AppCategory
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketAppInfo
 import top.app.market.domain.model.today.TodayFeaturedItem
@@ -88,6 +90,7 @@ import top.app.market.resources.back
 import top.app.market.resources.category_source
 import top.app.market.resources.check_updates
 import top.app.market.resources.clear_history
+import top.app.market.resources.clear_query
 import top.app.market.resources.download_failed
 import top.app.market.resources.game_category_all
 import top.app.market.resources.game_category_action
@@ -138,6 +141,7 @@ import top.app.market.viewmodel.CategoryViewModel
 import top.app.market.viewmodel.SearchViewModel
 import top.app.market.viewmodel.TodayViewModel
 import top.app.market.viewmodel.UpdatesViewModel
+import top.app.market.viewmodel.of
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -149,118 +153,123 @@ fun TodayTab(
     val vm = koinViewModel<TodayViewModel>()
     val updatesVm = koinViewModel<UpdatesViewModel>()
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
     val nearEnd by remember {
         androidx.compose.runtime.derivedStateOf {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= gridState.layoutInfo.totalItemsCount - 3
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - 2
         }
     }
     LaunchedEffect(nearEnd, state.feed.items.size) {
         if (nearEnd && state.feed.items.isNotEmpty()) vm.loadMore()
     }
-    MarketContentFrame(modifier = modifier) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 300.dp),
-        modifier = Modifier.fillMaxSize(),
-        state = gridState,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            MarketPageHeader(
-                title = stringResource(Res.string.nav_today),
-                subtitle = stringResource(Res.string.home_today_subtitle),
-            )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.content_source),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                items(AppSource.entries.filter { it.capabilities.supportsTodayFeed }) { source ->
-                    AppChip(
-                        text = sourceLabel(source),
-                        selected = state.source == source,
-                        onClick = { updatesVm.setTodaySource(source) },
-                    )
-                }
-                }
-            }
-        }
-        if (state.feedLoading && state.feed.items.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { LoadingView() }
-        } else if (state.feedError.isNotBlank() && state.feed.items.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ErrorView(state.feedError, onRetry = vm::retryFeed)
-            }
-        } else if (state.feed.items.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyView(stringResource(Res.string.no_results), icon = Icons.Rounded.Today)
-            }
-        }
-        gridItemsIndexed(
-            items = state.feed.items,
-            key = { index, item -> "${item.rId.ifBlank { item.articleLink }}_$index" },
-            span = { index, _ ->
-                if (index == 0) GridItemSpan(maxLineSpan) else GridItemSpan(1)
-            },
-        ) { index, item ->
-            TodayHeroCard(
-                item = item,
-                featured = index == 0,
-                onClick = {
-                    val app = item.app
-                    if (app != null && item.articleLink.isBlank()) {
-                        onOpenApp(app)
-                    } else {
-                        vm.loadArticle(item.rId.ifBlank { item.articleLink })
-                        onOpenArticle(item)
-                    }
-                },
-            )
-        }
-        if (state.feedLoadingMore) {
-            item(span = { GridItemSpan(maxLineSpan) }) { LoadingView() }
-        }
-        if (state.feedError.isNotBlank() && state.feed.items.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ErrorView(state.feedError, onRetry = vm::retryFeed)
-            }
+    val items = state.feed.items
+    val carouselItems = items.take(5)
+    val moreItems = items.drop(5)
+    val onItemClick: (TodayFeaturedItem) -> Unit = { item ->
+        val app = item.app
+        if (app != null && item.articleLink.isBlank()) {
+            onOpenApp(app)
+        } else {
+            vm.loadArticle(item.rId.ifBlank { item.articleLink })
+            onOpenArticle(item)
         }
     }
+    MarketContentFrame(modifier = modifier) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                MarketBrandHeader(
+                    subtitle = stringResource(Res.string.home_today_subtitle),
+                )
+            }
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.content_source),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(AppSource.entries.filter { it.capabilities.supportsTodayFeed }) { source ->
+                            AppChip(
+                                text = sourceLabel(source),
+                                selected = state.source == source,
+                                onClick = { updatesVm.setTodaySource(source) },
+                            )
+                        }
+                    }
+                }
+            }
+            when {
+                state.feedLoading && items.isEmpty() -> item { LoadingView() }
+                state.feedError.isNotBlank() && items.isEmpty() -> item {
+                    ErrorView(state.feedError, onRetry = vm::retryFeed)
+                }
+                items.isEmpty() -> item {
+                    EmptyView(stringResource(Res.string.no_results), icon = Icons.Rounded.Today)
+                }
+                else -> {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(
+                                items = carouselItems,
+                                key = { index, item -> "${item.rId.ifBlank { item.articleLink }}_$index" },
+                            ) { _, item ->
+                                TodayCarouselCard(item = item, onClick = { onItemClick(item) })
+                            }
+                        }
+                    }
+                    if (moreItems.isNotEmpty()) {
+                        item { SectionHeader(stringResource(Res.string.recommended)) }
+                    }
+                    itemsIndexed(
+                        items = moreItems,
+                        key = { index, item -> "${item.rId.ifBlank { item.articleLink }}_${index + 5}" },
+                    ) { _, item ->
+                        TodayArticleRow(item = item, onClick = { onItemClick(item) })
+                    }
+                }
+            }
+            if (state.feedLoadingMore) {
+                item { LoadingView() }
+            }
+            if (state.feedError.isNotBlank() && items.isNotEmpty()) {
+                item {
+                    ErrorView(state.feedError, onRetry = vm::retryFeed)
+                }
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TodayHeroCard(
+private fun TodayCarouselCard(
     item: TodayFeaturedItem,
-    featured: Boolean,
     onClick: () -> Unit,
 ) {
     val hasCover = item.coverImage.isNotBlank()
     val contentColor = if (hasCover) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
-    val cardHeight = if (featured) 300.dp else 210.dp
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.width(304.dp).height(270.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            containerColor = if (hasCover) Color.Black else MaterialTheme.colorScheme.primaryContainer,
         ),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(cardHeight)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             if (hasCover) {
                 AsyncImage(
                     model = item.coverImage,
@@ -311,16 +320,12 @@ private fun TodayHeroCard(
             ) {
                 Text(
                     text = item.title,
-                    style = if (featured) {
-                        MaterialTheme.typography.headlineMediumEmphasized
-                    } else {
-                        MaterialTheme.typography.titleLargeEmphasized
-                    },
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = contentColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.summary.isNotBlank() && (featured || !hasCover)) {
+                if (item.summary.isNotBlank() && !hasCover) {
                     Text(
                         text = item.summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -333,12 +338,12 @@ private fun TodayHeroCard(
                 if (app != null) {
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.icon, app.displayName, size = 40.dp)
-                        Spacer(Modifier.width(12.dp))
+                        AppIcon(app.icon, app.displayName, size = 36.dp)
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 app.displayName,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = contentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -351,7 +356,11 @@ private fun TodayHeroCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        RatingBadge(app.ratingScore)
+                        RatingBadge(
+                            score = app.ratingScore,
+                            contentColor = contentColor.copy(alpha = 0.92f),
+                            starColor = if (hasCover) Color(0xFFFFC857) else MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
@@ -361,16 +370,99 @@ private fun TodayHeroCard(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+private fun TodayArticleRow(
+    item: TodayFeaturedItem,
+    onClick: () -> Unit,
+) {
+    val hasCover = item.coverImage.isNotBlank()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(124.dp)
+                .height(76.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (hasCover) {
+                AsyncImage(
+                    model = item.coverImage,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Today,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.summary.isNotBlank()) {
+                Text(
+                    text = item.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val app = item.app
+            if (app != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(app.icon, app.displayName, size = 22.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = app.displayName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RatingBadge(app.ratingScore)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 fun AppsTab(
-    onOpenCategory: (top.app.market.domain.model.market.AppCategory) -> Unit,
-    onOpenUpdates: () -> Unit,
-    onOpenInstalled: () -> Unit,
-    onOpenDownloads: () -> Unit,
-    onOpenSaved: () -> Unit,
-    onOpenManualUpdate: () -> Unit,
-    onOpenDeviceProfile: () -> Unit,
+    onOpenCategory: (AppCategory) -> Unit,
+    onOpenApp: (MarketAppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val vm = koinViewModel<CategoryViewModel>(key = "apps-tab-hub")
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val sections by vm.sectionStates.collectAsStateWithLifecycle()
+    val downloads by vm.downloadStates.collectAsStateWithLifecycle()
+    val source by vm.categorySource.collectAsStateWithLifecycle()
+    val state = sections.of(AppCategory.APPS, selection)
+    val items = state.items
+    LaunchedEffect(selection, source) { vm.ensureLoaded(AppCategory.APPS) }
     MarketContentFrame(modifier = modifier) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -380,7 +472,6 @@ fun AppsTab(
         item {
             MarketPageHeader(
                 title = stringResource(Res.string.nav_apps),
-                subtitle = stringResource(Res.string.home_hub_apps_devices),
             )
         }
         item {
@@ -391,7 +482,7 @@ fun AppsTab(
                     icon = Icons.Rounded.Gamepad,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    onClick = { onOpenCategory(top.app.market.domain.model.market.AppCategory.GAMES) },
+                    onClick = { onOpenCategory(AppCategory.GAMES) },
                     modifier = Modifier.weight(1f),
                 )
                 HubCard(
@@ -400,37 +491,37 @@ fun AppsTab(
                     icon = Icons.Rounded.Apps,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    onClick = { onOpenCategory(top.app.market.domain.model.market.AppCategory.APPS) },
+                    onClick = { onOpenCategory(AppCategory.APPS) },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        item {
-            SectionHeader(stringResource(Res.string.nav_updates))
-            Spacer(Modifier.height(8.dp))
-            MarketCard(modifier = Modifier.fillMaxWidth()) {
-                HubRow(
-                    title = stringResource(Res.string.updates_title),
-                    subtitle = stringResource(Res.string.available_updates),
-                    icon = Icons.Rounded.SystemUpdate,
-                    onClick = onOpenUpdates,
+        if (state.loading && items.isEmpty()) {
+            item { LoadingView(modifier = Modifier.fillMaxWidth().height(160.dp)) }
+        }
+        if (items.isNotEmpty()) {
+            item { SectionHeader(stringResource(Res.string.recommended)) }
+            items(
+                items = items.take(8),
+                key = { it.app.packageName },
+            ) { item ->
+                AppListRow(
+                    app = item.app,
+                    action = item.actionKind,
+                    download = downloads[item.app.packageName],
+                    onClick = { onOpenApp(item.app) },
+                    onAction = { vm.onAction(item) },
+                    onCancel = { vm.cancelDownload(item.app.packageName) },
                 )
             }
-        }
-        item {
-            SectionHeader(stringResource(Res.string.home_hub_apps_devices))
-            Spacer(Modifier.height(8.dp))
-            MarketCard(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                HubRow(stringResource(Res.string.installed_apps), stringResource(Res.string.home_hub_installed_summary), Icons.Rounded.CheckCircle, onOpenInstalled)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                HubRow(stringResource(Res.string.downloading_apps), stringResource(Res.string.home_hub_downloading_summary), Icons.Rounded.Download, onOpenDownloads)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                HubRow(stringResource(Res.string.saved_packages), stringResource(Res.string.home_hub_saved_summary), Icons.Rounded.Download, onOpenSaved)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                HubRow(stringResource(Res.string.manual_update), stringResource(Res.string.home_hub_manual_update_summary), Icons.Rounded.Refresh, onOpenManualUpdate)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                HubRow(stringResource(Res.string.device_profile), stringResource(Res.string.home_hub_device_profile_summary), Icons.Rounded.Settings, onOpenDeviceProfile)
+            if (items.size > 8) {
+                item {
+                    TextButton(
+                        onClick = { onOpenCategory(AppCategory.APPS) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(Res.string.view_more))
+                    }
                 }
             }
         }
@@ -503,56 +594,6 @@ private fun HubCard(
     }
 }
 
-@Composable
-private fun HubRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.size(36.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdatesTab(
@@ -562,7 +603,6 @@ fun UpdatesTab(
     val vm = koinViewModel<UpdatesViewModel>()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val downloads by vm.downloadStates.collectAsStateWithLifecycle()
-    val showSystem by vm.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.startInitialCheck() }
     MarketContentFrame(modifier = modifier) {
     LazyColumn(
@@ -579,33 +619,35 @@ fun UpdatesTab(
                     stringResource(Res.string.updates_title)
                 },
                 trailing = {
-                FilledTonalButton(onClick = vm::startInitialCheck, enabled = !state.loading) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.check_updates))
-                }
+                    FilledTonalIconButton(
+                        onClick = vm::startInitialCheck,
+                        enabled = !state.loading,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = stringResource(Res.string.check_updates),
+                        )
+                    }
                 },
             )
         }
         item {
-            MarketCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.show_system_apps), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource(Res.string.show_system_apps_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = state.showSystemUpdates,
-                        onCheckedChange = vm::setShowSystemUpdates,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.show_system_apps), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(Res.string.show_system_apps_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Switch(
+                    checked = state.showSystemUpdates,
+                    onCheckedChange = vm::setShowSystemUpdates,
+                )
             }
         }
         if (state.updates.isNotEmpty()) {
@@ -639,16 +681,15 @@ fun UpdatesTab(
             }
         }
         items(state.updates, key = { it.packageName }) { app ->
-            MarketCard(onClick = { onOpenApp(app) }, modifier = Modifier.fillMaxWidth()) {
-                AppListRow(
-                    app = app,
-                    action = AppActionKind.UPDATE,
-                    download = downloads[app.packageName],
-                    onClick = { onOpenApp(app) },
-                    onAction = { vm.download(app) },
-                    onCancel = { vm.cancelDownload(app.packageName) },
-                )
-            }
+            AppListRow(
+                app = app,
+                action = AppActionKind.UPDATE,
+                download = downloads[app.packageName],
+                onClick = { onOpenApp(app) },
+                onAction = { vm.download(app) },
+                onCancel = { vm.cancelDownload(app.packageName) },
+                contentPadding = PaddingValues(vertical = 10.dp),
+            )
         }
     }
     }
@@ -666,6 +707,14 @@ fun SearchTab(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val downloads by vm.downloadStates.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    fun submitSearch() {
+        vm.setKeyword(query)
+        vm.runSearch()
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
     LaunchedEffect(initialQuery) {
         if (initialQuery != null) {
             query = initialQuery
@@ -682,7 +731,6 @@ fun SearchTab(
         item {
             MarketPageHeader(
                 title = stringResource(Res.string.nav_search),
-                subtitle = stringResource(Res.string.search_hint),
             )
         }
         item {
@@ -702,44 +750,34 @@ fun SearchTab(
                             query = ""
                             vm.clearSearch()
                         }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null)
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(Res.string.clear_query),
+                            )
                         }
                     }
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    vm.setKeyword(query)
-                    vm.runSearch()
-                }),
+                keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
             )
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        vm.setKeyword(query)
-                        vm.runSearch()
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = query.isNotBlank() && !state.loading,
-                ) {
-                    Text(stringResource(Res.string.search_button))
-                }
-                if (state.results.isNotEmpty()) {
-                    OutlinedButton(onClick = vm::clearSearch, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.clear_history))
-                    }
-                }
-            }
         }
         if (state.history.isNotEmpty() && state.results.isEmpty() && query.isBlank()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(Res.string.search_history),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(Res.string.search_history),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = vm::clearHistory) {
+                            Text(stringResource(Res.string.clear_history))
+                        }
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.history) { keyword ->
                             AppChip(
@@ -748,6 +786,8 @@ fun SearchTab(
                                 onClick = {
                                     query = keyword
                                     vm.searchWith(keyword)
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
                                 },
                             )
                         }
@@ -765,22 +805,25 @@ fun SearchTab(
         items(state.results, key = { it.app.packageName }) { item ->
             val app = item.app
             val download = downloads[app.packageName]
-            MarketCard(onClick = { onOpenApp(app) }, modifier = Modifier.fillMaxWidth()) {
-                AppListRow(
-                    app = app,
-                    action = item.actionKind,
-                    download = download,
-                    onClick = { onOpenApp(app) },
-                    onAction = {
-                        when {
-                            download?.phase == DownloadPhase.DOWNLOADED -> vm.installDownloaded(app.packageName)
-                            item.actionKind == AppActionKind.OPEN -> vm.onAction(item)
-                            else -> vm.download(app, item.actionKind == AppActionKind.UPDATE)
-                        }
-                    },
-                    onCancel = { vm.cancelDownload(app.packageName) },
-                )
-            }
+            AppListRow(
+                app = app,
+                action = item.actionKind,
+                download = download,
+                onClick = {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                    onOpenApp(app)
+                },
+                onAction = {
+                    when {
+                        download?.phase == DownloadPhase.DOWNLOADED -> vm.installDownloaded(app.packageName)
+                        item.actionKind == AppActionKind.OPEN -> vm.onAction(item)
+                        else -> vm.download(app, item.actionKind == AppActionKind.UPDATE)
+                    }
+                },
+                onCancel = { vm.cancelDownload(app.packageName) },
+                contentPadding = PaddingValues(vertical = 10.dp),
+            )
         }
         if (state.results.isNotEmpty() && state.hasMore && !state.loading) {
             item {

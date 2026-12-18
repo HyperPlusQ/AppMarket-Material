@@ -1,13 +1,20 @@
 package top.app.market
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import androidx.window.embedding.EmbeddingAspectRatio
+import androidx.window.embedding.EmbeddingRule
+import androidx.window.embedding.RuleController
+import androidx.window.embedding.SplitAttributes
+import androidx.window.embedding.SplitPairFilter
+import androidx.window.embedding.SplitPairRule
+import androidx.window.embedding.SplitRule
 import top.app.market.data.platform.DebugLogging
-import top.app.market.data.platform.ThemePlatformPreferenceContract
 import top.app.market.di.dataModules
 import top.app.market.di.uiPlatformModule
 import top.app.market.di.viewModelModule
@@ -21,22 +28,8 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class MarketApplication : Application(), KoinComponent {
-    companion object {
-        private fun setEnableOnBackInvokedCallback(appInfo: ApplicationInfo, enabled: Boolean) {
-            runCatching {
-                val method = ApplicationInfo::class.java.getDeclaredMethod(
-                    "setEnableOnBackInvokedCallback",
-                    Boolean::class.javaPrimitiveType,
-                )
-                method.isAccessible = true
-                method.invoke(appInfo, enabled)
-            }
-        }
-    }
-
     private val downloads: DownloadRepository by inject()
     private val notifications: InstallNotificationCoordinator by inject()
     private val httpClient: HttpClient by inject()
@@ -45,14 +38,7 @@ class MarketApplication : Application(), KoinComponent {
     override fun onCreate() {
         super.onCreate()
         DebugLogging.enabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        HiddenApiBypass.addHiddenApiExemptions("")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val predictiveBackEnabled = getSharedPreferences(
-                ThemePlatformPreferenceContract.PREFERENCES_NAME,
-                Context.MODE_PRIVATE,
-            ).getBoolean(ThemePlatformPreferenceContract.PREDICTIVE_BACK_KEY, false)
-            setEnableOnBackInvokedCallback(applicationInfo, predictiveBackEnabled)
-        }
+        configureActivityEmbedding()
         val applicationModule = module {
             single<Context> { this@MarketApplication.applicationContext }
         }
@@ -73,6 +59,28 @@ class MarketApplication : Application(), KoinComponent {
         // Eagerly start the notification coordinator so it observes install progress
         // from process start, independent of any UI or the foreground service.
         notifications
+    }
+
+    private fun configureActivityEmbedding() {
+        val primary = ComponentName(this, MainActivity::class.java)
+        val secondary = ComponentName(this, AppDetailActivity::class.java)
+        val filter = SplitPairFilter(primary, secondary, null)
+        val splitAttributes = SplitAttributes.Builder()
+            .setSplitType(SplitAttributes.SplitType.ratio(0.6f))
+            .setLayoutDirection(SplitAttributes.LayoutDirection.LOCALE)
+            .build()
+        val rule = SplitPairRule.Builder(setOf(filter))
+            .setMinWidthDp(600)
+            .setMinHeightDp(360)
+            .setMinSmallestWidthDp(600)
+            .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_DISALLOW)
+            .setDefaultSplitAttributes(splitAttributes)
+            .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
+            .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
+            .setClearTop(true)
+            .build()
+        val rules = setOf<EmbeddingRule>(rule)
+        runCatching { RuleController.getInstance(this).setRules(rules) }
     }
 
     private fun registerPackageChangedReceiver() {

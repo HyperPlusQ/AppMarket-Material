@@ -1,5 +1,7 @@
 <resources>
 
+    <string name="app_name">AppMarket</string>
+
     <!-- Navigation -->
     <string name="nav_today">今日</string>
     <string name="nav_games">遊戲</string>
@@ -85,6 +87,7 @@
     <string name="search_failed">搜尋失敗</string>
     <string name="search_history">搜尋歷史</string>
     <string name="clear_history">清除歷史</string>
+    <string name="clear_query">清除搜尋</string>
 
     <!-- Settings -->
     <string name="settings">設定</string>
@@ -96,8 +99,8 @@
     <string name="theme_amoled">深色使用純黑背景</string>
     <string name="theme_use_monet">使用 Monet 取色</string>
     <string name="theme_color_spec">色彩標準</string>
-    <string name="theme_color_spec_2021">Material 3 2021</string>
-    <string name="theme_color_spec_2025">Material 3 2025</string>
+    <string name="theme_color_spec_2021">2021 配色</string>
+    <string name="theme_color_spec_2025">2025 配色</string>
     <string name="theme_color_spec_unsupported">此調色盤風格沒有 2025 版本</string>
     <string name="theme_accent_color">強調色</string>
     <string name="theme_accent_default">預設</string>
@@ -411,7 +414,7 @@
     <string name="download_queued">排隊中</string>
     <string name="load_more">載入更多</string>
     <string name="querying">查詢中…</string>
-    <string name="about_material_description">基於 AppMarket 修改的 Material 3 Expressive 用戶端，使用 Android 原生元件重新實作介面。</string>
+    <string name="about_material_description">基於 AppMarket 修改的 Android 原生應用商店用戶端，介面重新設計。</string>
     <string name="about_upstream">原始專案：https://github.com/HSSkyBoy/AppMarket</string>
     <string name="installed_permission_required">需要授予應用程式清單權限以讀取已安裝應用程式</string>
 </resources>

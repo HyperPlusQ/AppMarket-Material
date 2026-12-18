@@ -1,15 +1,15 @@
 package top.app.market.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Search
@@ -19,55 +19,51 @@ import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.WideNavigationRail
-import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.WideNavigationRailValue
-import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
+import top.app.market.AppDetailActivity
 import top.app.market.domain.model.market.AppCategory
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketAppInfo
 import top.app.market.domain.model.market.MarketLink
-import top.app.market.domain.model.market.MarketLinkParser
 import top.app.market.resources.Res
-import top.app.market.resources.app_detail
 import top.app.market.resources.nav_apps
 import top.app.market.resources.nav_search
 import top.app.market.resources.nav_settings
 import top.app.market.resources.nav_today
 import top.app.market.resources.nav_updates
 
-private enum class MainTab(val key: String, val icon: ImageVector, val label: String) {
-    TODAY("today", Icons.Rounded.Today, "nav_today"),
-    APPS("apps", Icons.Rounded.Apps, "nav_apps"),
-    UPDATES("updates", Icons.Rounded.SystemUpdate, "nav_updates"),
-    SEARCH("search", Icons.Rounded.Search, "nav_search"),
-    SETTINGS("settings", Icons.Rounded.Settings, "nav_settings"),
+private enum class MainTab(val key: String, val icon: ImageVector) {
+    TODAY("today", Icons.Rounded.Today),
+    APPS("apps", Icons.Rounded.Apps),
+    UPDATES("updates", Icons.Rounded.SystemUpdate),
+    SEARCH("search", Icons.Rounded.Search),
+    SETTINGS("settings", Icons.Rounded.Settings),
 }
 
 private sealed interface Screen {
-    data class Detail(val app: MarketAppInfo) : Screen
     data class Category(val category: AppCategory) : Screen
     data object Article : Screen
-    data class History(val app: MarketAppInfo) : Screen
     data object Installed : Screen
     data object Downloads : Screen
     data object Saved : Screen
@@ -88,43 +84,49 @@ fun MarketApp(
     externalOpenDownloads: Boolean,
     onExternalDownloadsConsumed: () -> Unit,
 ) {
+    val context = LocalContext.current
     val stack = remember { mutableStateListOf<Screen>() }
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.TODAY.key) }
     var pendingSearch by remember { mutableStateOf<String?>(null) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_NONE) }
+
+    fun resetBack() {
+        backProgress = 0f
+        backEdge = BackEventCompat.EDGE_NONE
+    }
 
     fun push(screen: Screen) {
         stack.add(screen)
     }
 
     fun openApp(app: MarketAppInfo) {
-        push(Screen.Detail(app))
+        context.startActivity(AppDetailActivity.intent(context, app))
     }
 
-    val appDetailFallback = stringResource(Res.string.app_detail)
-
-    BackHandler(enabled = stack.isNotEmpty()) {
-        stack.removeAt(stack.lastIndex)
+    fun goBack() {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
     }
+
+    MarketPredictiveBackHandler(
+        enabled = stack.isNotEmpty(),
+        onProgress = { progress, edge ->
+            backProgress = progress
+            backEdge = edge
+        },
+        onBack = ::goBack,
+    )
 
     LaunchedEffect(externalDetailLink, externalDetailQuery) {
-        if (externalDetailLink == null && externalDetailQuery == null) return@LaunchedEffect
-        val link = externalDetailLink
-        val fallbackSource = link?.source ?: AppSource.XIAOMI
-        if (link != null && (link.packageName.isNotBlank() || link.storeAppId > 0L)) {
-            push(
-                Screen.Detail(
-                    MarketAppInfo(
-                        appId = link.storeAppId,
-                        packageName = link.packageName,
-                        displayName = link.packageName.ifBlank { appDetailFallback },
-                        publisherName = "",
-                        versionName = "",
-                        versionCode = 0L,
-                        icon = "",
-                        apkSize = 0L,
-                        ratingScore = 0.0,
-                        source = fallbackSource,
-                    ),
+        val link = externalDetailLink ?: return@LaunchedEffect
+        if (link.packageName.isNotBlank() || link.storeAppId > 0L) {
+            context.startActivity(
+                AppDetailActivity.intent(
+                    context = context,
+                    appId = link.storeAppId,
+                    packageName = link.packageName,
+                    source = link.source ?: AppSource.XIAOMI,
+                    query = externalDetailQuery,
                 ),
             )
             onExternalDetailConsumed(link)
@@ -136,6 +138,7 @@ fun MarketApp(
         pendingSearch = keyword
         selectedTab = MainTab.SEARCH.key
         stack.clear()
+        resetBack()
     }
 
     LaunchedEffect(externalOpenDownloads) {
@@ -145,71 +148,106 @@ fun MarketApp(
         onExternalDownloadsConsumed()
     }
 
-    val top = stack.lastOrNull()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (top != null) {
-            when (top) {
-                is Screen.Detail -> AppDetailScreen(
-                    appId = top.app.appId,
-                    packageName = top.app.packageName,
-                    source = top.app.source,
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                    onOpenApp = ::openApp,
-                    onOpenHistory = { push(Screen.History(top.app)) },
-                )
-                is Screen.Category -> CategoryScreen(
-                    category = top.category,
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                    onOpenApp = ::openApp,
-                )
-                Screen.Article -> TodayArticleScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                    onOpenApp = ::openApp,
-                )
-                is Screen.History -> HistoricalVersionsScreen(
-                    app = top.app,
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.Installed -> InstalledAppsScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                    onOpenApp = ::openApp,
-                )
-                Screen.Downloads -> DownloadingAppsScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.Saved -> SavedPackagesScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.ManualUpdate -> ManualUpdateScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                    onOpenApp = ::openApp,
-                )
-                Screen.Ignored -> IgnoredAppsScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.UpdateHistory -> UpdateHistoryScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.DeviceProfile -> DeviceProfileScreen(
-                    onBack = { stack.removeAt(stack.lastIndex) },
-                )
-                Screen.About -> AboutScreen(onBack = { stack.removeAt(stack.lastIndex) })
+        val top = stack.lastOrNull()
+        val progress = if (top != null) backProgress else 0f
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (top != null && progress > 0f) {
+                val previous = stack.getOrNull(stack.lastIndex - 1)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (previous != null) {
+                        ScreenContent(screen = previous, onBack = {}, onOpenApp = {})
+                    } else {
+                        MainShell(
+                            selectedTab = selectedTab,
+                            onSelectTab = { tab ->
+                                selectedTab = tab
+                                stack.clear()
+                                resetBack()
+                            },
+                            pendingSearch = pendingSearch,
+                            onPendingSearchConsumed = {
+                                pendingSearch = null
+                                externalSearchKeyword?.let(onExternalSearchConsumed)
+                            },
+                            onOpenApp = ::openApp,
+                            onOpenScreen = ::push,
+                        )
+                    }
+                }
             }
-        } else {
-            MainShell(
-                selectedTab = selectedTab,
-                onSelectTab = {
-                    selectedTab = it
-                    stack.clear()
-                },
-                pendingSearch = pendingSearch,
-                onPendingSearchConsumed = {
-                    pendingSearch = null
-                    externalSearchKeyword?.let(onExternalSearchConsumed)
-                },
-                onOpenApp = ::openApp,
-                onOpenScreen = ::push,
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (top != null) {
+                    MarketPredictiveBackSurface(
+                        progress = progress,
+                        swipeEdge = backEdge,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        ScreenContent(screen = top, onBack = ::goBack, onOpenApp = ::openApp)
+                    }
+                } else {
+                    MainShell(
+                        selectedTab = selectedTab,
+                        onSelectTab = { tab ->
+                            selectedTab = tab
+                            stack.clear()
+                            resetBack()
+                        },
+                        pendingSearch = pendingSearch,
+                        onPendingSearchConsumed = {
+                            pendingSearch = null
+                            externalSearchKeyword?.let(onExternalSearchConsumed)
+                        },
+                        onOpenApp = ::openApp,
+                        onOpenScreen = ::push,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenContent(
+    screen: Screen,
+    onBack: () -> Unit,
+    onOpenApp: (MarketAppInfo) -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+        when (screen) {
+            is Screen.Category -> CategoryScreen(
+                category = screen.category,
+                onBack = onBack,
+                onOpenApp = onOpenApp,
             )
+            Screen.Article -> TodayArticleScreen(
+                onBack = onBack,
+                onOpenApp = onOpenApp,
+            )
+            Screen.Installed -> InstalledAppsScreen(
+                onBack = onBack,
+                onOpenApp = onOpenApp,
+            )
+            Screen.Downloads -> DownloadingAppsScreen(
+                onBack = onBack,
+            )
+            Screen.Saved -> SavedPackagesScreen(
+                onBack = onBack,
+            )
+            Screen.ManualUpdate -> ManualUpdateScreen(
+                onBack = onBack,
+                onOpenApp = onOpenApp,
+            )
+            Screen.Ignored -> IgnoredAppsScreen(
+                onBack = onBack,
+            )
+            Screen.UpdateHistory -> UpdateHistoryScreen(
+                onBack = onBack,
+            )
+            Screen.DeviceProfile -> DeviceProfileScreen(
+                onBack = onBack,
+            )
+            Screen.About -> AboutScreen(onBack = onBack)
         }
     }
 }
@@ -224,7 +262,7 @@ private fun MainShell(
     onOpenApp: (MarketAppInfo) -> Unit,
     onOpenScreen: (Screen) -> Unit,
 ) {
-    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
 
     @Composable
     fun tabLabel(tab: MainTab): String = when (tab) {
@@ -239,12 +277,7 @@ private fun MainShell(
         when (selectedTab) {
             MainTab.APPS.key -> AppsTab(
                 onOpenCategory = { onOpenScreen(Screen.Category(it)) },
-                onOpenUpdates = { onSelectTab(MainTab.UPDATES.key) },
-                onOpenInstalled = { onOpenScreen(Screen.Installed) },
-                onOpenDownloads = { onOpenScreen(Screen.Downloads) },
-                onOpenSaved = { onOpenScreen(Screen.Saved) },
-                onOpenManualUpdate = { onOpenScreen(Screen.ManualUpdate) },
-                onOpenDeviceProfile = { onOpenScreen(Screen.DeviceProfile) },
+                onOpenApp = onOpenApp,
             )
             MainTab.UPDATES.key -> UpdatesTab(onOpenApp = onOpenApp)
             MainTab.SEARCH.key -> SearchTab(
@@ -270,23 +303,33 @@ private fun MainShell(
     }
 
     if (wide) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            val railState = rememberWideNavigationRailState(WideNavigationRailValue.Expanded)
-            WideNavigationRail(
-                state = railState,
-                header = { AppBrandHeader() },
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
+        ) { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+                    .consumeWindowInsets(inner),
             ) {
-                MainTab.entries.forEach { tab ->
-                    WideNavigationRailItem(
-                        selected = selectedTab == tab.key,
-                        onClick = { onSelectTab(tab.key) },
-                        icon = { Icon(tab.icon, contentDescription = tabLabel(tab)) },
-                        label = { Text(tabLabel(tab)) },
-                        railExpanded = railState.currentValue == WideNavigationRailValue.Expanded,
-                    )
+                NavigationRail(
+                    modifier = Modifier.fillMaxHeight(),
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        NavigationRailItem(
+                            selected = selectedTab == tab.key,
+                            onClick = { onSelectTab(tab.key) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tabLabel(tab), maxLines = 1) },
+                            alwaysShowLabel = true,
+                        )
+                    }
                 }
+                Box(modifier = Modifier.weight(1f).fillMaxSize()) { content() }
             }
-            Box(modifier = Modifier.weight(1f).fillMaxSize()) { content() }
         }
     } else {
         Scaffold(
@@ -296,50 +339,21 @@ private fun MainShell(
                         ShortNavigationBarItem(
                             selected = selectedTab == tab.key,
                             onClick = { onSelectTab(tab.key) },
-                            icon = { Icon(tab.icon, contentDescription = tabLabel(tab)) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tabLabel(tab), maxLines = 1) },
                         )
                     }
                 }
             },
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
         ) { inner ->
-            Box(modifier = Modifier.fillMaxSize().padding(inner)) { content() }
-        }
-    }
-}
-
-@Composable
-private fun AppBrandHeader() {
-    Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(48.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.Apps,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(
-                text = "AppMarket",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Material",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+                    .consumeWindowInsets(inner),
+            ) { content() }
         }
     }
 }

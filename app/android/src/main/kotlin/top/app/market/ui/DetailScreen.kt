@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Refresh
@@ -32,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,6 +103,7 @@ fun AppDetailScreen(
     appId: Long,
     packageName: String,
     source: AppSource,
+    externalQuery: String? = null,
     onBack: () -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
     onOpenHistory: (MarketAppInfo) -> Unit,
@@ -110,28 +114,21 @@ fun AppDetailScreen(
     val showComments by vm.showComments.collectAsStateWithLifecycle()
     val showSameDeveloper by vm.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by vm.showPromotions.collectAsStateWithLifecycle()
-    LaunchedEffect(appId, packageName, source) {
-        vm.load(appId, packageName, source = source)
+    LaunchedEffect(appId, packageName, source, externalQuery) {
+        vm.load(appId, packageName, externalQuery = externalQuery, source = source)
     }
     val detail = state.detail
     Column(Modifier.fillMaxSize()) {
         MarketTopBar(
-            title = detail?.app?.displayName ?: stringResource(Res.string.app_detail),
+            title = "",
             onBack = onBack,
-            actions = {
-                if (detail != null) {
-                    IconButton(onClick = { onOpenHistory(detail.app) }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(Res.string.historical_versions))
-                    }
-                }
-            },
         )
         if (state.loading && detail == null) {
             LoadingView()
         } else if (state.errorMessage.isNotBlank() && detail == null) {
             ErrorView(
                 message = state.errorMessage,
-                onRetry = { vm.load(appId, packageName, source = source) },
+                onRetry = { vm.load(appId, packageName, externalQuery = externalQuery, source = source) },
             )
         } else if (detail != null) {
             AppDetailContent(
@@ -143,11 +140,11 @@ fun AppDetailScreen(
                 showSameDeveloper = showSameDeveloper,
                 showPromotions = showPromotions,
                 onInstall = { vm.install(detail.app) },
-                onRedownload = { vm.redownload(detail.app) },
                 onOpen = { vm.openApp(detail.app) },
                 onCancel = { vm.cancelDownload(packageName) },
                 onInstallDownloaded = { vm.installDownloaded(packageName) },
                 onOpenApp = onOpenApp,
+                onOpenHistory = { onOpenHistory(detail.app) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -165,11 +162,11 @@ private fun AppDetailContent(
     showSameDeveloper: Boolean,
     showPromotions: Boolean,
     onInstall: () -> Unit,
-    onRedownload: () -> Unit,
     onOpen: () -> Unit,
     onCancel: () -> Unit,
     onInstallDownloaded: () -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val app = detail.app
@@ -179,51 +176,76 @@ private fun AppDetailContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            MarketCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.icon, app.displayName, size = 84.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    app.publisherName.ifBlank { app.packageName },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    app.displayName,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(app.icon, app.displayName, size = 88.dp)
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RatingBadge(app.ratingScore)
+                            if (detail.commentCount > 0) {
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    stringResource(Res.string.num_comments, detail.commentCount.toInt()),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (detail.downloadCount > 0) {
+                            Spacer(Modifier.height(5.dp))
                             Text(
-                                app.displayName,
-                                style = MaterialTheme.typography.headlineSmallEmphasized,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                app.publisherName.ifBlank { app.packageName },
-                                style = MaterialTheme.typography.bodyMedium,
+                                "${formatCount(detail.downloadCount)} ${stringResource(Res.string.download_count)}",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RatingBadge(app.ratingScore)
-                                Spacer(Modifier.width(8.dp))
-                                if (app.versionName.isNotBlank()) {
-                                    Text(
-                                        "v${app.versionName}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (app.versionName.isNotBlank()) {
+                                Text(
+                                    "v${app.versionName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (app.apkSize > 0) {
+                                if (app.versionName.isNotBlank()) Spacer(Modifier.width(8.dp))
+                                Text(
+                                    formatSize(app.apkSize),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    DetailActionArea(
-                        app = app,
-                        action = action,
-                        download = download,
-                        onInstall = onInstall,
-                        onRedownload = onRedownload,
-                        onOpen = onOpen,
-                        onCancel = onCancel,
-                        onInstallDownloaded = onInstallDownloaded,
-                    )
                 }
+                Spacer(Modifier.height(16.dp))
+                DetailActionArea(
+                    app = app,
+                    action = action,
+                    download = download,
+                    onInstall = onInstall,
+                    onOpen = onOpen,
+                    onCancel = onCancel,
+                    onInstallDownloaded = onInstallDownloaded,
+                )
             }
         }
         if (detail.brief.isNotBlank()) {
@@ -244,8 +266,8 @@ private fun AppDetailContent(
                             model = shot.url,
                             contentDescription = null,
                             modifier = Modifier
-                                .height(if (landscape) 160.dp else 240.dp)
-                                .width(if (landscape) 300.dp else 135.dp)
+                                .height(if (landscape) 200.dp else 320.dp)
+                                .width(if (landscape) 356.dp else 180.dp)
                                 .clip(MaterialTheme.shapes.large),
                             contentScale = ContentScale.Crop,
                         )
@@ -322,6 +344,15 @@ private fun AppDetailContent(
                     if (detail.privacyUrl.isNotBlank()) {
                         InfoLine(stringResource(Res.string.privacy_policy), detail.privacyUrl)
                     }
+                    TextButton(onClick = onOpenHistory) {
+                        Icon(
+                            Icons.Rounded.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(Res.string.historical_versions))
+                    }
                 }
             }
         }
@@ -386,7 +417,6 @@ private fun DetailActionArea(
     action: AppActionKind?,
     download: top.app.market.domain.model.download.DownloadState?,
     onInstall: () -> Unit,
-    onRedownload: () -> Unit,
     onOpen: () -> Unit,
     onCancel: () -> Unit,
     onInstallDownloaded: () -> Unit,
@@ -394,62 +424,60 @@ private fun DetailActionArea(
     val phase = download?.phase
     val active = phase == DownloadPhase.QUEUED || phase == DownloadPhase.DOWNLOADING ||
         phase == DownloadPhase.INSTALLING || phase == DownloadPhase.AWAITING_USER_ACTION
-    Button(
-        onClick = {
-            when {
-                active -> onCancel()
-                phase == DownloadPhase.DOWNLOADED -> onInstallDownloaded()
-                phase == DownloadPhase.FAILED -> onInstall()
-                action == AppActionKind.OPEN -> onOpen()
-                action == AppActionKind.RESERVE -> Unit
-                else -> onInstall()
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = action != AppActionKind.RESERVE || active,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when {
-            active -> {
-                Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (phase == DownloadPhase.DOWNLOADING && download?.progress != null) {
-                        "${download.progress}%"
-                    } else {
-                        stringResource(Res.string.cancel_download)
-                    }
-                )
-            }
-            action == AppActionKind.OPEN -> {
-                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.open))
-            }
-            action == AppActionKind.UPDATE -> {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.update))
-            }
-            else -> {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when (phase) {
-                        DownloadPhase.DOWNLOADED -> stringResource(Res.string.install)
-                        DownloadPhase.FAILED -> stringResource(Res.string.retry)
-                        else -> if (action == AppActionKind.RESERVE) stringResource(Res.string.reserve) else stringResource(Res.string.install)
-                    }
-                )
-            }
-        }
-    }
-    if (action != AppActionKind.OPEN) {
-        Spacer(Modifier.height(8.dp))
-        FilledTonalButton(
-            onClick = onRedownload,
-            modifier = Modifier.fillMaxWidth(),
+        Button(
+            onClick = {
+                when {
+                    active -> onCancel()
+                    phase == DownloadPhase.DOWNLOADED -> onInstallDownloaded()
+                    phase == DownloadPhase.FAILED -> onInstall()
+                    action == AppActionKind.OPEN -> onOpen()
+                    action == AppActionKind.RESERVE -> Unit
+                    else -> onInstall()
+                }
+            },
+            modifier = Modifier.height(48.dp).widthIn(min = 140.dp),
+            enabled = action != AppActionKind.RESERVE || active,
+            shape = androidx.compose.foundation.shape.CircleShape,
+            contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
-            Text(stringResource(Res.string.reinstall))
+            when {
+                active -> {
+                    Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (phase == DownloadPhase.DOWNLOADING && download?.progress != null) {
+                            "${download.progress}%"
+                        } else {
+                            stringResource(Res.string.cancel_download)
+                        }
+                    )
+                }
+                action == AppActionKind.OPEN -> {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.open))
+                }
+                action == AppActionKind.UPDATE -> {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.update))
+                }
+                else -> {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when (phase) {
+                            DownloadPhase.DOWNLOADED -> stringResource(Res.string.install)
+                            DownloadPhase.FAILED -> stringResource(Res.string.retry)
+                            else -> if (action == AppActionKind.RESERVE) stringResource(Res.string.reserve) else stringResource(Res.string.install)
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -496,19 +524,10 @@ fun TodayArticleScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val article = state.article
     Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(Res.string.back))
-            }
-            Text(
-                stringResource(Res.string.today_article),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        MarketTopBar(
+            title = stringResource(Res.string.today_article),
+            onBack = onBack,
+        )
         when {
             state.articleLoading -> LoadingView()
             state.articleError.isNotBlank() -> ErrorView(state.articleError)

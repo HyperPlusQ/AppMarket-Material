@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.coil.singleton)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.window)
     implementation(libs.hiddenapibypass)
     implementation(libs.rikka.shizuku.provider)
     implementation(libs.rikka.shizuku.api)

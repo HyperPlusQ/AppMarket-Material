@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketLink
 import top.app.market.domain.model.market.MarketLinkParser
@@ -23,7 +24,10 @@ import top.app.market.domain.model.theme.ThemeColorMode
 import top.app.market.domain.repository.UpdatePreferencesRepository
 import top.app.market.platform.AndroidPermissionCoordinator
 import top.app.market.ui.MarketApp
+import top.app.market.ui.MarketTheme
+import top.app.market.viewmodel.ThemeSettingsViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -55,6 +59,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
         permissions.registerNotifications(postNotificationsPermissionLauncher)
         setContent {
             val colorMode by themePreferences.colorMode.collectAsState()
+            val themeVm = koinViewModel<ThemeSettingsViewModel>()
+            val theme by themeVm.uiState.collectAsStateWithLifecycle()
             val darkMode = when (colorMode) {
                 ThemeColorMode.LIGHT -> false
                 ThemeColorMode.DARK -> true
@@ -77,23 +83,25 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val preferencesReady by updatePreferences.initialized.collectAsState()
             val themePreferencesReady by themePreferences.initialized.collectAsState()
             if (preferencesReady && themePreferencesReady) {
-                MarketApp(
-                    externalDetailLink = detailRequest?.link,
-                    externalDetailQuery = detailRequest?.encodedQuery,
-                    onExternalDetailConsumed = { consumed ->
-                        if (externalDetailRequest.value?.link == consumed) {
-                            externalDetailRequest.value = null
-                        }
-                    },
-                    externalSearchKeyword = searchKeyword,
-                    onExternalSearchConsumed = { consumed ->
-                        if (externalSearchKeyword.value == consumed) {
-                            externalSearchKeyword.value = null
-                        }
-                    },
-                    externalOpenDownloads = downloadsRequest,
-                    onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
-                )
+                MarketTheme(state = theme) {
+                    MarketApp(
+                        externalDetailLink = detailRequest?.link,
+                        externalDetailQuery = detailRequest?.encodedQuery,
+                        onExternalDetailConsumed = { consumed ->
+                            if (externalDetailRequest.value?.link == consumed) {
+                                externalDetailRequest.value = null
+                            }
+                        },
+                        externalSearchKeyword = searchKeyword,
+                        onExternalSearchConsumed = { consumed ->
+                            if (externalSearchKeyword.value == consumed) {
+                                externalSearchKeyword.value = null
+                            }
+                        },
+                        externalOpenDownloads = downloadsRequest,
+                        onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
+                    )
+                }
                 SideEffect { contentReady = true }
             }
         }

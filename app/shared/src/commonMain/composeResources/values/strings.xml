@@ -1,5 +1,7 @@
 <resources>
 
+    <string name="app_name">AppMarket</string>
+
     <!-- Navigation -->
     <string name="nav_today">Today</string>
     <string name="nav_games">Games</string>
@@ -95,6 +97,7 @@
     <string name="search_failed">Search failed</string>
     <string name="search_history">Search history</string>
     <string name="clear_history">Clear</string>
+    <string name="clear_query">Clear search</string>
 
     <!-- Settings -->
     <string name="settings">Settings</string>
@@ -106,8 +109,8 @@
     <string name="theme_amoled">Pure black background in dark mode</string>
     <string name="theme_use_monet">Use Monet colors</string>
     <string name="theme_color_spec">Color spec</string>
-    <string name="theme_color_spec_2021">Material 3 2021</string>
-    <string name="theme_color_spec_2025">Material 3 2025</string>
+    <string name="theme_color_spec_2021">2021 palette</string>
+    <string name="theme_color_spec_2025">2025 palette</string>
     <string name="theme_color_spec_unsupported">This palette style has no 2025 variant</string>
     <string name="theme_accent_color">Accent color</string>
     <string name="theme_accent_default">Default</string>
@@ -421,7 +424,7 @@
     <string name="download_queued">Queued</string>
     <string name="load_more">Load more</string>
     <string name="querying">Searching…</string>
-    <string name="about_material_description">A Material 3 Expressive client rebuilt from AppMarket with native Android components.</string>
+    <string name="about_material_description">An Android-native app market client rebuilt from AppMarket with a fresh, expressive interface.</string>
     <string name="about_upstream">Upstream: https://github.com/HSSkyBoy/AppMarket</string>
     <string name="installed_permission_required">App list permission is required to read installed apps</string>
 </resources>

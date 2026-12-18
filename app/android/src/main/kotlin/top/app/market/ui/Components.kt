@@ -2,6 +2,7 @@ package top.app.market.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,7 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -91,13 +92,13 @@ fun MarketPageHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.displaySmallEmphasized,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -115,29 +116,32 @@ fun MarketTopBar(
     actions: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (onBack != null) {
-            FilledTonalIconButton(
+            IconButton(
                 onClick = onBack,
-                shape = CircleShape,
             ) {
                 Icon(
-                    Icons.Rounded.ArrowBack,
+                    Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(Res.string.back),
                     modifier = Modifier.size(22.dp),
                 )
             }
         }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineSmallEmphasized,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         actions?.invoke()
     }
 }
@@ -207,7 +211,6 @@ fun MarketCard(
             modifier = modifier,
             shape = shape,
             colors = colors,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             content = { content() },
         )
     } else {
@@ -215,12 +218,12 @@ fun MarketCard(
             modifier = modifier,
             shape = shape,
             colors = colors,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             content = { content() },
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SectionHeader(
     title: String,
@@ -235,8 +238,7 @@ fun SectionHeader(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLargeEmphasized,
         )
         if (actionLabel != null && onAction != null) {
             androidx.compose.material3.TextButton(onClick = onAction) {
@@ -247,6 +249,7 @@ fun SectionHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppListRow(
     app: MarketAppInfo,
@@ -257,9 +260,14 @@ fun AppListRow(
     modifier: Modifier = Modifier,
     onCancel: (() -> Unit)? = null,
     showDescription: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(app.icon, app.displayName, size = 52.dp)
@@ -267,7 +275,7 @@ fun AppListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = app.displayName,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -335,7 +343,7 @@ fun AppActionButton(
     onCancel: (() -> Unit)? = null,
 ) {
     val phase = download?.phase
-    val busy = phase == DownloadPhase.QUEUED || phase == DownloadPhase.DOWNLOADING ||
+    val busy = phase == DownloadPhase.QUEUED || phase == DownloadPhase.DOWNLOADING || phase == DownloadPhase.PAUSED ||
         phase == DownloadPhase.INSTALLING || phase == DownloadPhase.AWAITING_USER_ACTION
     if (busy) {
         val isPaused = phase == DownloadPhase.PAUSED
@@ -350,8 +358,9 @@ fun AppActionButton(
         }
         FilledTonalButton(
             onClick = { if (isPaused) onClick() else onCancel?.invoke() ?: onClick() },
-            modifier = modifier.height(38.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = modifier.height(40.dp),
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             if (!isPaused) {
                 Icon(
@@ -396,8 +405,9 @@ fun AppActionButton(
         } else {
             FilledTonalButton(
                 onClick = onClick,
-                modifier = modifier.height(38.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = modifier.height(40.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -483,7 +493,7 @@ fun ErrorView(
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
-        Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(Res.string.back))
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.back))
     }
 }
 
@@ -560,26 +570,28 @@ fun AppChip(
 }
 
 @Composable
-fun RatingBadge(score: Double, modifier: Modifier = Modifier) {
+fun RatingBadge(
+    score: Double,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    starColor: Color = MaterialTheme.colorScheme.primary,
+) {
     if (score <= 0.0) return
     Row(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier.padding(horizontal = 2.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Rounded.Star,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = starColor,
             modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(4.dp))
         Text(
             text = "%.1f".format(score),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = contentColor,
         )
     }
 }
