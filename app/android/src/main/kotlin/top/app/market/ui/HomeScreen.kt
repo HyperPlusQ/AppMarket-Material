@@ -230,6 +230,7 @@ private fun TodayCarouselCard(
     onClick: () -> Unit,
 ) {
     val hasCover = item.coverImage.isNotBlank()
+    val headline = item.summary.ifBlank { item.title }
     val contentColor = if (hasCover) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
     val shape = MaterialTheme.shapes.large
     val pageKey = todayPageKey(item)
@@ -250,7 +251,7 @@ private fun TodayCarouselCard(
             if (hasCover) {
                 AsyncImage(
                     model = item.coverImage,
-                    contentDescription = item.title,
+                    contentDescription = headline,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                 )
@@ -279,41 +280,17 @@ private fun TodayCarouselCard(
                         ),
                     )
                 }
-                if (item.awardName.isNotBlank()) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Text(
-                            text = item.awardName,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
                 Column(
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = item.title,
+                        text = headline,
                         style = MaterialTheme.typography.titleLargeEmphasized,
                         color = contentColor,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (item.summary.isNotBlank() && !hasCover) {
-                        Text(
-                            text = item.summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = contentColor.copy(alpha = 0.86f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     val app = item.app
                     if (app != null) {
                         Spacer(Modifier.height(4.dp))
@@ -356,6 +333,7 @@ private fun TodayArticleRow(
     onClick: () -> Unit,
 ) {
     val hasCover = item.coverImage.isNotBlank()
+    val headline = item.summary.ifBlank { item.title }
     val shape = MaterialTheme.shapes.large
     val pageKey = todayPageKey(item)
     val pageModifier = if (pageKey != null) {
@@ -384,7 +362,7 @@ private fun TodayArticleRow(
             if (hasCover) {
                 AsyncImage(
                     model = item.coverImage,
-                    contentDescription = item.title,
+                    contentDescription = headline,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
@@ -403,21 +381,12 @@ private fun TodayArticleRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = item.title,
+                text = headline,
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item.summary.isNotBlank()) {
-                Text(
-                    text = item.summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
             val app = item.app
             if (app != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

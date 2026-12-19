@@ -1,4 +1,4 @@
-﻿package top.app.market.data.remote.vivo
+package top.app.market.data.remote.vivo
 
 import top.app.market.domain.exception.MarketException
 import top.app.market.domain.model.market.AppSource
@@ -35,7 +35,7 @@ internal class VivoAuroraApi(private val client: HttpClient) {
                     coverImage = entry.coverImage,
                     app = app,
                     apps = listOf(app),
-                    awardName = "极光奖 · 第${period.numberId}期",
+                    awardName = "极光奖",
                 )
             }
         }
@@ -74,7 +74,7 @@ internal class VivoAuroraApi(private val client: HttpClient) {
         return TodayArticle(
             rId = "$numberId:$appId",
             title = title,
-            awardName = "极光奖 · 第${value.long("numberId", numberId)}期",
+            awardName = "极光奖",
             headerImage = header,
             richTextHtml = richText,
             app = app,
