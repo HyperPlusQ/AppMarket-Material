@@ -43,6 +43,7 @@
   - [支持的应用源](#支持的应用源)
   - [商店链接识别](#商店链接识别)
   - [安装方式与安装器](#安装方式与安装器)
+    - [系统特权静默安装适配](#系统特权静默安装适配)
   - [编译与开发](#编译与开发)
     - [环境要求](#环境要求)
     - [常用命令](#常用命令)
@@ -62,7 +63,7 @@
 - **Google Play 风格浏览体验**：今日页采用横向精选轮播与推荐列表，搜索、更新页使用紧凑列表，应用页提供游戏 / 应用分组入口与推荐应用列表；宽屏使用图标加文字的侧边导航轨，详情页在支持的设备上通过 AndroidX WindowManager 以 60/40 平行视界呈现。
 - **现代系统特性适配**：启用预测性返回手势动画，适配 Android 15+ 边到边显示与自适应布局规范，并支持 Android 16+ 的 Activity Embedding。
 - **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。
-- **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 **Shizuku / Root 权限不可用时自动回退**（临时切换系统安装器或指定第三方安装器且不覆盖主设置）与**安装器来源归因伪装**。
+- **全场景安装器支持**：支持系统标准 PackageInstaller、系统特权静默安装（预置为系统应用）、Shizuku 免 Root 静默安装、Root 极速静默安装及第三方安装器交接；内置 **Shizuku / Root / 系统特权权限不可用时自动回退**（临时切换系统安装器或指定第三方安装器且不覆盖主设置）与**安装器来源归因伪装**。
 - **已安装应用管理**：支持在本地已安装应用列表中按应用名 / 包名搜索、切换显示系统应用，直达对应来源详情页或一键启动、复制包名与卸载。
 - **纯净体验与结果净化**：
   - **去除推广应用**：自动隐藏搜索结果中的广告推广。
@@ -236,11 +237,70 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 3. **Root 静默安装 (Root)**：
    - 适用于已获取 Root 权限（KernelSU / Magisk / APatch）的设备。
    - 直接通过底层特权指令高速完成静默安装。
-4. **第三方包安装器 (Third-party)**：
+4. **系统特权静默安装 (System privileged)**：
+   - 适用于把 AppMarket 预置进系统镜像的 ROM；应用以系统应用身份直接调用系统 `PackageInstaller` 完成无弹窗安装，不依赖 Shizuku 服务或 Root `su`。
+   - 需要 Android 12 及以上，且应用被识别为系统应用并获授 `INSTALL_PACKAGES`、`UPDATE_PACKAGES_WITHOUT_USER_ACTION` 两项特权权限；适配步骤、权限白名单与签名要求见 [系统特权静默安装适配](#系统特权静默安装适配)。
+5. **第三方包安装器 (Third-party)**：
    - 支持自定义交接给系统内其他第三方安装器或分发应用处理。
 - **附加能力**：
-  - **特权安装器自动回退**：启用 Shizuku 或 Root 安装模式时，若服务未连接、授权被拒或 Root 权限失效，可自动临时回退至系统安装器或指定第三方安装器完成安装（不覆盖原本设置）。
-  - **安装器来源归因伪装**：支持在安装 APK 时向系统声明来源安装器包名（根据来源自动判断 / Google Play / 自定义包名 / 无）。
+   - **特权安装器自动回退**：启用 Shizuku 或 Root 安装模式时，若服务未连接、授权被拒或 Root 权限失效，可自动临时回退至系统安装器或指定第三方安装器完成安装（不覆盖原本设置）。
+   - **安装器来源归因伪装**：支持在安装 APK 时向系统声明来源安装器包名（根据来源自动判断 / Google Play / 自定义包名 / 无）。
+
+### 系统特权静默安装适配
+
+「设置 → 安装器 → 系统特权」让 AppMarket 以**系统应用**身份直接调用 Android `PackageInstaller`，无需系统确认弹窗即可安装/更新应用，也不依赖 Shizuku 服务或 `su`。实现见 [PrivilegedInstallerBackend.kt](data/src/androidMain/kotlin/top/app/market/data/install/backend/PrivilegedInstallerBackend.kt)。
+
+#### 生效条件
+
+只有同时满足以下条件，设置页才会启用「系统特权」选项：
+
+1. **Android 12（API 31）及以上**：`UPDATE_PACKAGES_WITHOUT_USER_ACTION` 从 API 31 开始提供。
+2. **AppMarket 被识别为系统应用**：APK 预置在 `/system/priv-app` 或 `/system_ext/priv-app`；作为已预置应用的数据分区更新安装时，系统会以 `FLAG_UPDATED_SYSTEM_APP` 保留系统应用身份。`ApplicationInfo.flags` 必须带 `FLAG_SYSTEM` 或 `FLAG_UPDATED_SYSTEM_APP`。
+3. **两项权限均已获授**：`android.permission.INSTALL_PACKAGES` 和 `android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION`。Manifest 已声明这两个权限，但特权应用还必须通过系统的 privileged 权限白名单放行。
+4. **系统包与后续 Release 使用同一签名**：否则无法覆盖升级，安装时会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；系统特权状态也不会在签名不一致的新包上生效。
+
+#### 方式一：集成进 ROM / system_ext（推荐）
+
+1. **先统一发布签名**。在 GitHub 仓库的 Actions secrets 中配置 `SIGNING_KEY`（keystore 的 base64）、`KEY_PASSWORD`、`ALIAS`，`.github/workflows/build.yml` 会用它们签名 release APK。不要把 keystore 或密码提交到仓库；未配置 secrets 时 release 构建会回退到 debug 签名，不适合作为预置系统包。
+2. 将统一签名的 APK 放入系统镜像，例如：
+
+   ```text
+   /system_ext/priv-app/AppMarket/AppMarket.apk
+   ```
+
+3. 在对应分区的 `etc/permissions/` 下添加特权权限白名单（文件名可自定义，以下为示例），例如 `/system_ext/etc/permissions/privapp-permissions-appmarket.xml`：
+
+   ```xml
+   <?xml version="1.0" encoding="utf-8"?>
+   <permissions>
+       <privapp-permissions package="top.nkbe.appmarket">
+           <permission name="android.permission.INSTALL_PACKAGES" />
+           <permission name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+       </privapp-permissions>
+   </permissions>
+   ```
+
+   APK 与 XML 的文件权限应为 `0644`，SELinux 上下文应与所在系统分区的同类文件一致；使用 ROM 构建系统集成时通常会自动处理。
+4. 重新编译并刷入 `system_ext`（或 `system`）镜像。若设备中已存在**不同签名**的旧 AppMarket，需要同时替换旧系统 APK 并清理 `/data/app` 中的冲突更新包与旧数据；仅覆盖安装无法解决签名冲突。
+
+#### 方式二：Root 模块持久挂载（无自编 ROM 时）
+
+已 Root 的设备可以用 Magisk / KernelSU / APatch 模块，把统一签名的 APK 与上述权限白名单分别挂载到 `priv-app` 和 `etc/permissions` 路径，并保证模块内文件权限、SELinux 上下文正确。模块方式属于持久挂载，重启后仍会生效。
+
+不要使用 `adb root` + `adb remount` 作为长期安装方式：overlayfs 只对当前开机周期有效，重启后会恢复系统镜像中的旧应用。该方式仅适合临时调试。
+
+#### 验证
+
+- 确认版本与系统应用标记：
+
+  ```bash
+  adb shell dumpsys package top.nkbe.appmarket | grep -E "versionName|versionCode|flags=|INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+  ```
+
+  输出中的 `flags` 应包含 `SYSTEM` 或 `UPDATED_SYSTEM_APP`，并且两项权限显示 `granted=true`。
+- 打开 AppMarket → **设置 → 安装器**：「系统特权」应可选中。若选项被禁用并显示“当前设备不可用：需要系统应用并具备静默安装权限”，请依次检查 Android 版本、APK 所在分区、系统应用标记、权限白名单位置与权限名。
+- 选中「系统特权」后安装一个测试 APK，不应出现系统安装确认弹窗；也可以观察设置中的安装器模式是否在重启后仍保持可用。
+- 该模式同样受「安装器自动回退」设置约束：当系统特权不可用（`UNKNOWN_SOURCES_PERMISSION`）时，会按回退设置临时切换至系统安装器或指定的第三方安装器，不会覆盖原本选择的安装器。
 
 ---
 
