@@ -117,6 +117,7 @@ class InstallerSettingsViewModelTest {
         override fun userActionNotRequiredConfigurable() = false
         override suspend fun userActionNotRequiredEnabled() = false
         override suspend fun setUserActionNotRequiredEnabled(enabled: Boolean) {}
+        override fun privilegedInstallerAvailable() = false
         override fun deltaUpdateSupported() = true
         override suspend fun deltaUpdateEnabled() = true
         override suspend fun setDeltaUpdateEnabled(enabled: Boolean) {}

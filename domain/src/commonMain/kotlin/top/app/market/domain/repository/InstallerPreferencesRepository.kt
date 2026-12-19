@@ -23,6 +23,8 @@ interface InstallerPreferencesRepository {
     fun userActionNotRequiredConfigurable(): Boolean
     suspend fun userActionNotRequiredEnabled(): Boolean
     suspend fun setUserActionNotRequiredEnabled(enabled: Boolean)
+    /** 当前应用是否具备系统特权后台静默安装能力（系统应用 + INSTALL_PACKAGES + 静默更新权限）。 */
+    fun privilegedInstallerAvailable(): Boolean
     fun deltaUpdateSupported(): Boolean
     suspend fun deltaUpdateEnabled(): Boolean
     suspend fun setDeltaUpdateEnabled(enabled: Boolean)

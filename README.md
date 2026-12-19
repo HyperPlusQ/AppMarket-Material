@@ -308,5 +308,7 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
 
 ## 开源许可
 
-本项目基于 [Apache License 2.0](LICENSE) 许可证开源。
+本项目基于 [Apache License 2.0](LICENSE) 许可证开源与分发。
 Copyright (c) 2026 Neko Beillc (HSSkyBoy) & AppMarket contributors.
+
+本仓库 fork 自 [HSSkyBoy/AppMarket](https://github.com/HSSkyBoy/AppMarket)，主要修改包括移除 COUI / ColorOS 17 界面并替换为 Android 原生 Jetpack Compose + Material 3 Expressive 实现、重构预测式返回与共享元素导航、调整设置/今日/应用页面布局、新增系统特权静默安装方式等。上述修改同样以 Apache License 2.0 许可；完整版权归属与修改声明见 [NOTICE](NOTICE)。

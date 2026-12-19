@@ -30,6 +30,7 @@ data class InstallerSettingsUiState(
     val autoLaunchConfirmUi: Boolean = true,
     val userActionNotRequiredConfigurable: Boolean = false,
     val userActionNotRequiredEnabled: Boolean = false,
+    val privilegedInstallerAvailable: Boolean = false,
     val deltaUpdateSupported: Boolean = false,
     val deltaUpdateEnabled: Boolean = false,
     val deltaFallbackNoticeEnabled: Boolean = true,
@@ -77,12 +78,18 @@ class InstallerSettingsViewModel(
         val selectedPackage = persistedPackage.takeIf { packageName ->
             candidates.any { it.packageName == packageName }
         }.orEmpty()
+        val privilegedAvailable = controller.privilegedInstallerAvailable()
         val persistedMode = controller.mode()
-        val mode = if (persistedMode == InstallerMode.THIRD_PARTY && selectedPackage.isBlank()) {
-            controller.setMode(InstallerMode.STANDARD)
-            InstallerMode.STANDARD
-        } else {
-            persistedMode
+        val mode = when {
+            persistedMode == InstallerMode.THIRD_PARTY && selectedPackage.isBlank() -> {
+                controller.setMode(InstallerMode.STANDARD)
+                InstallerMode.STANDARD
+            }
+            persistedMode == InstallerMode.PRIVILEGED && !privilegedAvailable -> {
+                controller.setMode(InstallerMode.STANDARD)
+                InstallerMode.STANDARD
+            }
+            else -> persistedMode
         }
         if (persistedPackage.isNotBlank() && selectedPackage.isBlank()) {
             controller.setThirdPartyInstallerPackage("")
@@ -111,6 +118,7 @@ class InstallerSettingsViewModel(
             autoLaunchConfirmUi = controller.autoLaunchConfirmUi(),
             userActionNotRequiredConfigurable = controller.userActionNotRequiredConfigurable(),
             userActionNotRequiredEnabled = controller.userActionNotRequiredEnabled(),
+            privilegedInstallerAvailable = privilegedAvailable,
             deltaUpdateSupported = controller.deltaUpdateSupported(),
             deltaUpdateEnabled = controller.deltaUpdateEnabled(),
             deltaFallbackNoticeEnabled = controller.deltaFallbackNoticeEnabled(),
@@ -130,6 +138,7 @@ class InstallerSettingsViewModel(
             showThirdPartyInstallerPicker()
             return
         }
+        if (mode == InstallerMode.PRIVILEGED && !_uiState.value.privilegedInstallerAvailable) return
         _uiState.update { it.copy(mode = mode) }
         viewModelScope.launch { controller.setMode(mode) }
     }

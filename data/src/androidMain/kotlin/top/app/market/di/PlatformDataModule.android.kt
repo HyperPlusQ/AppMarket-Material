@@ -1,4 +1,4 @@
-﻿package top.app.market.di
+package top.app.market.di
 
 import android.content.Context
 import top.app.market.data.download.PlatformDownloadDataSource
@@ -8,6 +8,7 @@ import top.app.market.data.install.PackageStagingDownloader
 import top.app.market.data.install.RemotePackageDownloader
 import top.app.market.data.install.ThirdPartyInstallEngine
 import top.app.market.data.install.backend.InstallerBackendSelector
+import top.app.market.data.install.backend.PrivilegedInstallerBackend
 import top.app.market.data.install.backend.PrivilegedPackageInstallerFactory
 import top.app.market.data.install.backend.RootInstallerBackend
 import top.app.market.data.install.backend.ShizukuInstallerBackend
@@ -82,6 +83,7 @@ internal actual val platformDataModule: Module = module {
     singleOf(::StandardInstallerBackend)
     singleOf(::RootInstallerBackend)
     singleOf(::ShizukuInstallerBackend)
+    singleOf(::PrivilegedInstallerBackend)
     singleOf(::InstallerBackendSelector)
     singleOf(::ThirdPartyInstallEngine)
     singleOf(::AndroidInstallRepositoryImpl) { bind<InstallRepository>() }

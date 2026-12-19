@@ -151,7 +151,6 @@ fun TodayTab(
     modifier: Modifier = Modifier,
 ) {
     val vm = koinViewModel<TodayViewModel>()
-    val updatesVm = koinViewModel<UpdatesViewModel>()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val nearEnd by remember {
@@ -182,35 +181,6 @@ fun TodayTab(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                MarketBrandHeader(
-                    subtitle = stringResource(Res.string.home_today_subtitle),
-                )
-            }
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.content_source),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(AppSource.entries.filter { it.capabilities.supportsTodayFeed }) { source ->
-                            AppChip(
-                                text = sourceLabel(source),
-                                selected = state.source == source,
-                                onClick = { updatesVm.setTodaySource(source) },
-                            )
-                        }
-                    }
-                }
-            }
             when {
                 state.feedLoading && items.isEmpty() -> item { LoadingView() }
                 state.feedError.isNotBlank() && items.isEmpty() -> item {
@@ -261,10 +231,17 @@ private fun TodayCarouselCard(
 ) {
     val hasCover = item.coverImage.isNotBlank()
     val contentColor = if (hasCover) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+    val shape = MaterialTheme.shapes.large
+    val pageKey = todayPageKey(item)
+    val pageModifier = if (pageKey != null) {
+        Modifier.marketSharedBounds(pageKey, shape)
+    } else {
+        Modifier
+    }
     Card(
         onClick = onClick,
-        modifier = Modifier.width(304.dp).height(270.dp),
-        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.width(304.dp).height(270.dp).then(pageModifier),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (hasCover) Color.Black else MaterialTheme.colorScheme.primaryContainer,
         ),
@@ -277,90 +254,94 @@ private fun TodayCarouselCard(
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                 )
-                Box(
-                    modifier = Modifier.matchParentSize().background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.88f),
-                            ),
-                        ),
-                    ),
-                )
-            } else {
-                Box(
-                    modifier = Modifier.matchParentSize().background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.secondaryContainer,
-                            ),
-                        ),
-                    ),
-                )
             }
-            if (item.awardName.isNotBlank()) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = item.awardName,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
+            Box(modifier = Modifier.matchParentSize()) {
+                if (hasCover) {
+                    Box(
+                        modifier = Modifier.matchParentSize().background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.88f),
+                                ),
+                            ),
+                        ),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.matchParentSize().background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                ),
+                            ),
+                        ),
                     )
                 }
-            }
-            Column(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = contentColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.summary.isNotBlank() && !hasCover) {
+                if (item.awardName.isNotBlank()) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = item.awardName,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
-                        text = item.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentColor.copy(alpha = 0.86f),
+                        text = item.title,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        color = contentColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                val app = item.app
-                if (app != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.icon, app.displayName, size = 36.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                app.displayName,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = contentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                app.publisherName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = contentColor.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    if (item.summary.isNotBlank() && !hasCover) {
+                        Text(
+                            text = item.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor.copy(alpha = 0.86f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val app = item.app
+                    if (app != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(app.icon, app.displayName, size = 36.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    app.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    app.publisherName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = contentColor.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            RatingBadge(
+                                score = app.ratingScore,
+                                contentColor = contentColor.copy(alpha = 0.92f),
+                                starColor = if (hasCover) Color(0xFFFFC857) else MaterialTheme.colorScheme.primary,
                             )
                         }
-                        RatingBadge(
-                            score = app.ratingScore,
-                            contentColor = contentColor.copy(alpha = 0.92f),
-                            starColor = if (hasCover) Color(0xFFFFC857) else MaterialTheme.colorScheme.primary,
-                        )
                     }
                 }
             }
@@ -375,10 +356,19 @@ private fun TodayArticleRow(
     onClick: () -> Unit,
 ) {
     val hasCover = item.coverImage.isNotBlank()
+    val shape = MaterialTheme.shapes.large
+    val pageKey = todayPageKey(item)
+    val pageModifier = if (pageKey != null) {
+        Modifier.marketSharedBounds(pageKey, shape)
+    } else {
+        Modifier
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
+            .then(pageModifier)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.background)
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -387,7 +377,7 @@ private fun TodayArticleRow(
             modifier = Modifier
                 .width(124.dp)
                 .height(76.dp)
-                .clip(MaterialTheme.shapes.medium)
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
@@ -451,7 +441,7 @@ private fun TodayArticleRow(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppsTab(
-    onOpenCategory: (AppCategory) -> Unit,
+    onOpenCategory: (AppCategory, Boolean) -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -482,7 +472,8 @@ fun AppsTab(
                     icon = Icons.Rounded.Gamepad,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    onClick = { onOpenCategory(AppCategory.GAMES) },
+                    sharedKey = categoryHubKey(AppCategory.GAMES),
+                    onClick = { onOpenCategory(AppCategory.GAMES, true) },
                     modifier = Modifier.weight(1f),
                 )
                 HubCard(
@@ -491,7 +482,8 @@ fun AppsTab(
                     icon = Icons.Rounded.Apps,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    onClick = { onOpenCategory(AppCategory.APPS) },
+                    sharedKey = categoryHubKey(AppCategory.APPS),
+                    onClick = { onOpenCategory(AppCategory.APPS, true) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -517,7 +509,7 @@ fun AppsTab(
             if (items.size > 8) {
                 item {
                     TextButton(
-                        onClick = { onOpenCategory(AppCategory.APPS) },
+                        onClick = { onOpenCategory(AppCategory.APPS, false) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(Res.string.view_more))
@@ -537,13 +529,20 @@ private fun HubCard(
     icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
+    sharedKey: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val shape = MaterialTheme.shapes.extraLarge
+    val pageModifier = if (sharedKey != null) {
+        Modifier.marketSharedBounds(sharedKey, shape)
+    } else {
+        Modifier
+    }
     Card(
         onClick = onClick,
-        modifier = modifier.height(168.dp),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier.height(168.dp).then(pageModifier),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
         Column(

@@ -19,6 +19,7 @@ object InstallerFallbackResolver {
                 failureCode == InstallFailureCode.SHIZUKU_PERMISSION_DENIED
 
         InstallerMode.ROOT -> failureCode == InstallFailureCode.ROOT_UNAVAILABLE
+        InstallerMode.PRIVILEGED -> failureCode == InstallFailureCode.UNKNOWN_SOURCES_PERMISSION
         InstallerMode.STANDARD, InstallerMode.THIRD_PARTY -> false
     }
 

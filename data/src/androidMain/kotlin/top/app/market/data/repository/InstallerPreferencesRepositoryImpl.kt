@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import top.app.market.data.install.HyperOsFocusCapability
+import top.app.market.data.install.backend.PrivilegedInstallationCapability
 import top.app.market.data.local.PreferenceChanges
 import top.app.market.data.local.PreferencesDataSource
 import top.app.market.data.local.preferences.InstallerPreferenceKeys
@@ -75,6 +76,9 @@ internal class InstallerPreferencesRepositoryImpl(
     override suspend fun setUserActionNotRequiredEnabled(enabled: Boolean) {
         preferences.put(InstallerPreferenceKeys.UserActionNotRequired, enabled)
     }
+
+    override fun privilegedInstallerAvailable(): Boolean =
+        PrivilegedInstallationCapability.isAvailable(context)
 
     override fun deltaUpdateSupported(): Boolean = true
 

@@ -1,7 +1,11 @@
 package top.app.market.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -38,13 +43,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
@@ -54,6 +70,7 @@ import top.app.market.domain.model.market.AppCategory
 import top.app.market.domain.model.market.AppDetail
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketAppInfo
+import top.app.market.domain.model.today.TodayFeaturedItem
 import top.app.market.domain.model.market.ScreenshotOrientation
 import top.app.market.domain.model.today.TodayArticle
 import top.app.market.domain.model.today.TodayArticleBlock
@@ -517,95 +534,397 @@ private fun formatTimestamp(seconds: Long): String {
 
 @Composable
 fun TodayArticleScreen(
+    preview: TodayFeaturedItem?,
     onBack: () -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
 ) {
     val vm = koinViewModel<top.app.market.viewmodel.TodayViewModel>()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val article = state.article
+    val title = article?.title?.takeIf { it.isNotBlank() } ?: preview?.title.orEmpty()
+    val award = article?.awardName.orEmpty().ifBlank { preview?.awardName.orEmpty() }
+    val loadedHeader = article?.headerImage.orEmpty()
+    val coverUrl = loadedHeader.ifBlank { preview?.coverImage.orEmpty() }
+    val coverPreviewUrl = if (loadedHeader.isNotBlank()) {
+        article?.headerImagePreview?.ifBlank { preview?.coverImage.orEmpty() }.orEmpty()
+    } else {
+        ""
+    }
     Column(Modifier.fillMaxSize()) {
         MarketTopBar(
             title = stringResource(Res.string.today_article),
             onBack = onBack,
         )
-        when {
-            state.articleLoading -> LoadingView()
-            state.articleError.isNotBlank() -> ErrorView(state.articleError)
-            article == null -> EmptyView(title = stringResource(Res.string.today_article_empty))
-            else -> ArticleContent(article, onOpenApp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // 头图在首帧就用 preview 渲染，保证共享元素与目标容器同时组合。
+            if (coverUrl.isNotBlank()) {
+                ArticleImage(
+                    url = coverUrl,
+                    previewUrl = coverPreviewUrl,
+                    contentDescription = title,
+                    maxHeight = 360.dp,
+                )
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                if (award.isNotBlank()) {
+                    Text(
+                        text = award,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            when {
+                article != null -> {
+                    val hideLeadingBanner = coverUrl.isNotBlank() &&
+                        article.blocks.firstOrNull() is TodayArticleBlock.Banner
+                    article.blocks.forEachIndexed { index, block ->
+                        when (block) {
+                            is TodayArticleBlock.Banner -> if (!(index == 0 && hideLeadingBanner)) {
+                                ArticleImage(
+                                    url = block.imageUrl,
+                                    previewUrl = block.previewImageUrl,
+                                    contentDescription = null,
+                                    width = block.width,
+                                    height = block.height,
+                                )
+                            }
+                            is TodayArticleBlock.Image -> ArticleImage(
+                                url = block.imageUrl,
+                                contentDescription = null,
+                                width = block.width,
+                                height = block.height,
+                            )
+                            is TodayArticleBlock.RichText -> ArticleRichText(block.html)
+                            is TodayArticleBlock.App -> MarketCard(
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                AppListRow(
+                                    app = block.value,
+                                    action = block.value.actionKind(),
+                                    download = null,
+                                    onClick = { onOpenApp(block.value) },
+                                    onAction = { onOpenApp(block.value) },
+                                )
+                            }
+                        }
+                    }
+                }
+                state.articleLoading -> LoadingView()
+                state.articleError.isNotBlank() -> ErrorView(
+                    message = state.articleError,
+                    onRetry = {
+                        preview?.let { vm.loadArticle(it.rId.ifBlank { it.articleLink }) }
+                    },
+                )
+                else -> EmptyView(title = stringResource(Res.string.today_article_empty))
+            }
         }
     }
 }
 
 @Composable
-private fun ArticleContent(article: TodayArticle, onOpenApp: (MarketAppInfo) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+private fun ArticleImage(
+    url: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    previewUrl: String = "",
+    width: Int = 0,
+    height: Int = 0,
+    maxHeight: Dp = 460.dp,
+) {
+    if (url.isBlank()) return
+    val shape = MaterialTheme.shapes.large
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        item {
-            Text(
-                article.title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            if (article.awardName.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    article.awardName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+        val ratio = if (width > 0 && height > 0) {
+            (width.toFloat() / height.toFloat()).coerceIn(0.25f, 4f)
+        } else {
+            16f / 9f
+        }
+        val targetHeight = minOf(maxWidth / ratio, maxHeight).coerceAtLeast(160.dp)
+        val targetWidth = (targetHeight * ratio).coerceAtMost(maxWidth)
+        Box(
+            modifier = Modifier
+                .width(targetWidth)
+                .height(targetHeight)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (previewUrl.isNotBlank() && previewUrl != url) {
+                AsyncImage(
+                    model = previewUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
                 )
             }
+            AsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
         }
-        items(article.blocks.size) { index ->
-            when (val block = article.blocks[index]) {
-                is TodayArticleBlock.Banner -> {
-                    AsyncImage(
-                        model = block.imageUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-                is TodayArticleBlock.Image -> {
-                    AsyncImage(
-                        model = block.imageUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-                is TodayArticleBlock.RichText -> {
+    }
+}
+
+@Composable
+private fun ArticleRichText(html: String) {
+    val parts = remember(html) { parseArticleHtml(html) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        parts.forEach { part ->
+            when (part) {
+                is ArticleRichPart.TextPart -> if (part.text.isNotBlank()) {
                     Text(
-                        text = block.html.stripHtml(),
+                        text = part.text,
                         style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        lineHeight = 26.sp,
                     )
                 }
-                is TodayArticleBlock.App -> {
-                    MarketCard(onClick = { onOpenApp(block.value) }, modifier = Modifier.fillMaxWidth()) {
-                        AppListRow(
-                            app = block.value,
-                            action = block.value.actionKind(),
-                            download = null,
-                            onClick = { onOpenApp(block.value) },
-                            onAction = { onOpenApp(block.value) },
-                        )
-                    }
-                }
+                is ArticleRichPart.ImagePart -> ArticleImage(
+                    url = part.url,
+                    contentDescription = null,
+                )
             }
         }
     }
 }
 
-private fun String.stripHtml(): String = this
-    .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-    .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
-    .replace(Regex("<[^>]+>"), "")
-    .replace("&nbsp;", " ")
-    .replace("&amp;", "&")
-    .replace("&lt;", "<")
-    .replace("&gt;", ">")
-    .replace(Regex("\\n{3,}"), "\n\n")
-    .trim()
+private sealed interface ArticleRichPart {
+    data class TextPart(val text: AnnotatedString) : ArticleRichPart
+    data class ImagePart(val url: String) : ArticleRichPart
+}
+
+private val htmlImageTag = Regex("(?is)<img\\b[^>]*>")
+private val htmlImageSrc = Regex("(?is)\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
+private val htmlImageDataSrc = Regex("(?is)\\bdata-src\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
+private val htmlTag = Regex("<[^>]+>")
+private val htmlScriptStyle = Regex("(?is)<(script|style)\\b[^>]*>.*?</\\1>")
+private val htmlComment = Regex("(?s)<!--.*?-->")
+private val htmlWhitespace = Regex("[\\s\\u00A0]+")
+private val htmlEntity = Regex("&(#x?[0-9a-fA-F]+|[a-zA-Z]+);")
+private val namedEntities = mapOf(
+    "amp" to "&",
+    "lt" to "<",
+    "gt" to ">",
+    "quot" to "\"",
+    "apos" to "'",
+    "nbsp" to " ",
+    "ensp" to " ",
+    "emsp" to " ",
+    "thinsp" to " ",
+    "mdash" to "—",
+    "ndash" to "–",
+    "hellip" to "…",
+    "lsquo" to "‘",
+    "rsquo" to "’",
+    "ldquo" to "“",
+    "rdquo" to "”",
+    "middot" to "·",
+    "bull" to "•",
+    "copy" to "©",
+    "reg" to "®",
+    "trade" to "™",
+    "times" to "×",
+    "divide" to "÷",
+    "deg" to "°",
+    "laquo" to "«",
+    "raquo" to "»",
+    "yen" to "¥",
+    "euro" to "€",
+    "pound" to "£",
+)
+
+private fun parseArticleHtml(html: String): List<ArticleRichPart> {
+    val cleaned = html
+        .replace(htmlComment, "")
+        .replace(htmlScriptStyle, "")
+    val parts = mutableListOf<ArticleRichPart>()
+    var cursor = 0
+    for (match in htmlImageTag.findAll(cleaned)) {
+        if (match.range.first > cursor) {
+            val text = htmlFragmentToAnnotated(cleaned.substring(cursor, match.range.first))
+            if (text.isNotBlank()) parts += ArticleRichPart.TextPart(text)
+        }
+        val url = extractImageUrl(match.value)
+        if (url.isNotBlank()) parts += ArticleRichPart.ImagePart(url)
+        cursor = match.range.last + 1
+    }
+    if (cursor < cleaned.length) {
+        val text = htmlFragmentToAnnotated(cleaned.substring(cursor))
+        if (text.isNotBlank()) parts += ArticleRichPart.TextPart(text)
+    }
+    return parts
+}
+
+private fun extractImageUrl(tag: String): String {
+    fun value(regex: Regex): String {
+        val match = regex.find(tag) ?: return ""
+        return match.groupValues.drop(1).firstOrNull { it.isNotBlank() }.orEmpty()
+    }
+    return value(htmlImageSrc).ifBlank { value(htmlImageDataSrc) }.trim()
+}
+
+private fun decodeHtmlEntities(input: String): String =
+    htmlEntity.replace(input) { match ->
+        val token = match.groupValues[1]
+        val decoded = when {
+            token.startsWith("#x", ignoreCase = true) ->
+                token.drop(2).toIntOrNull(16)?.let(::codePointToString)
+            token.startsWith("#") ->
+                token.drop(1).toIntOrNull()?.let(::codePointToString)
+            else -> namedEntities[token.lowercase()]
+        }
+        decoded ?: match.value
+    }
+
+private fun codePointToString(codePoint: Int): String =
+    if (Character.isValidCodePoint(codePoint)) {
+        String(Character.toChars(codePoint))
+    } else {
+        ""
+    }
+
+private fun htmlFragmentToAnnotated(fragment: String): AnnotatedString = buildAnnotatedString {
+    var bold = 0
+    var italic = 0
+    var underline = 0
+    var strike = 0
+    var heading = 0
+    var pendingNewlines = 0
+    var pendingBullet = false
+    var cursor = 0
+
+    for (match in htmlTag.findAll(fragment)) {
+        if (match.range.first > cursor) {
+            val raw = fragment.substring(cursor, match.range.first)
+            var text = decodeHtmlEntities(raw)
+                .replace('\u00A0', ' ')
+                .replace(htmlWhitespace, " ")
+            if ((length == 0 || pendingNewlines > 0) && text.isNotEmpty()) {
+                text = text.trimStart()
+            }
+            if (text.isNotBlank()) {
+                if (length > 0 && pendingNewlines > 0) {
+                    append("\n".repeat(pendingNewlines.coerceAtMost(4)))
+                }
+                pendingNewlines = 0
+                if (pendingBullet) {
+                    append("• ")
+                    pendingBullet = false
+                }
+                val decorations = buildList {
+                    if (underline > 0) add(TextDecoration.Underline)
+                    if (strike > 0) add(TextDecoration.LineThrough)
+                }
+                val style = SpanStyle(
+                    fontWeight = if (bold > 0 || heading > 0) FontWeight.Bold else null,
+                    fontStyle = if (italic > 0) FontStyle.Italic else null,
+                    textDecoration = decorations.takeIf { it.isNotEmpty() }?.let(TextDecoration::combine),
+                    fontSize = when (heading) {
+                        1 -> 1.6.em
+                        2 -> 1.45.em
+                        3 -> 1.3.em
+                        4 -> 1.15.em
+                        in 5..6 -> 1.1.em
+                        else -> TextUnit.Unspecified
+                    },
+                )
+                withStyle(style) { append(text) }
+            }
+        }
+        cursor = match.range.last + 1
+
+        val rawTag = match.value
+        val inner = rawTag.substring(1, rawTag.length - 1).trim()
+        if (inner.isEmpty() || inner.startsWith("!")) continue
+        val closing = inner.startsWith("/")
+        val body = if (closing) inner.substring(1).trim() else inner
+        val name = body.takeWhile { !it.isWhitespace() }.trimEnd('/').lowercase()
+        if (!closing) {
+            when {
+                name == "br" -> pendingNewlines = (pendingNewlines + 1).coerceAtMost(4)
+                name == "p" || name == "div" || name == "section" || name == "blockquote" ->
+                    pendingNewlines = maxOf(pendingNewlines, 2)
+                name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6" -> {
+                    pendingNewlines = maxOf(pendingNewlines, 2)
+                    heading = name.removePrefix("h").toIntOrNull() ?: 3
+                }
+                name == "li" -> {
+                    pendingNewlines = maxOf(pendingNewlines, 1)
+                    pendingBullet = true
+                }
+                name == "b" || name == "strong" -> bold++
+                name == "i" || name == "em" -> italic++
+                name == "u" -> underline++
+                name == "s" || name == "strike" || name == "del" -> strike++
+            }
+        } else {
+            when (name) {
+                "p", "div", "section", "blockquote" ->
+                    pendingNewlines = maxOf(pendingNewlines, 2)
+                "h1", "h2", "h3", "h4", "h5", "h6" -> {
+                    pendingNewlines = maxOf(pendingNewlines, 2)
+                    heading = 0
+                }
+                "li" -> pendingNewlines = maxOf(pendingNewlines, 1)
+                "b", "strong" -> bold = (bold - 1).coerceAtLeast(0)
+                "i", "em" -> italic = (italic - 1).coerceAtLeast(0)
+                "u" -> underline = (underline - 1).coerceAtLeast(0)
+                "s", "strike", "del" -> strike = (strike - 1).coerceAtLeast(0)
+            }
+        }
+    }
+    if (cursor < fragment.length) {
+        var text = decodeHtmlEntities(fragment.substring(cursor))
+            .replace('\u00A0', ' ')
+            .replace(htmlWhitespace, " ")
+        if ((length == 0 || pendingNewlines > 0) && text.isNotEmpty()) {
+            text = text.trimStart()
+        }
+        if (text.isNotBlank()) {
+            if (length > 0 && pendingNewlines > 0) {
+                append("\n".repeat(pendingNewlines.coerceAtMost(4)))
+            }
+            if (pendingBullet) append("• ")
+            val decorations = buildList {
+                if (underline > 0) add(TextDecoration.Underline)
+                if (strike > 0) add(TextDecoration.LineThrough)
+            }
+            val style = SpanStyle(
+                fontWeight = if (bold > 0 || heading > 0) FontWeight.Bold else null,
+                fontStyle = if (italic > 0) FontStyle.Italic else null,
+                textDecoration = decorations.takeIf { it.isNotEmpty() }?.let(TextDecoration::combine),
+                fontSize = when (heading) {
+                    1 -> 1.6.em
+                    2 -> 1.45.em
+                    3 -> 1.3.em
+                    4 -> 1.15.em
+                    in 5..6 -> 1.1.em
+                    else -> TextUnit.Unspecified
+                },
+            )
+            withStyle(style) { append(text) }
+        }
+    }
+}

@@ -238,6 +238,8 @@
     <string name="installer_mode_root">Root 靜默安裝</string>
     <string name="installer_mode_shizuku">Shizuku 靜默安裝</string>
     <string name="installer_mode_third_party">第三方安裝器</string>
+    <string name="installer_mode_privileged">系統特權</string>
+    <string name="installer_mode_privileged_unavailable">目前裝置用唔到：需要系統 App 並具備靜默安裝權限</string>
     <string name="installer_mode_default_summary">由系統確認安裝，有權限嗰陣會靜默安裝</string>
     <string name="installer_mode_root_summary">需要 Root 權限</string>
     <string name="installer_mode_shizuku_summary">需要 Shizuku 運行緊，而且已經授權</string>

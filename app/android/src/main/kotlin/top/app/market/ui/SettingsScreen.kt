@@ -279,6 +279,8 @@ fun SettingsScreen(
                     InstallerMode.entries.forEach { mode ->
                         FilterChip(
                             selected = installer.mode == mode,
+                            enabled = mode != InstallerMode.PRIVILEGED ||
+                                installer.privilegedInstallerAvailable,
                             onClick = { installerVm.setMode(mode) },
                             label = {
                                 Text(
@@ -287,11 +289,19 @@ fun SettingsScreen(
                                         InstallerMode.ROOT -> "Root"
                                         InstallerMode.SHIZUKU -> "Shizuku"
                                         InstallerMode.THIRD_PARTY -> stringResource(Res.string.installer_mode_third_party)
+                                        InstallerMode.PRIVILEGED -> stringResource(Res.string.installer_mode_privileged)
                                     },
                                 )
                             },
                         )
                     }
+                }
+                if (!installer.privilegedInstallerAvailable) {
+                    Text(
+                        text = stringResource(Res.string.installer_mode_privileged_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 SwitchRow(
                     title = stringResource(Res.string.installer_save_to_downloads),

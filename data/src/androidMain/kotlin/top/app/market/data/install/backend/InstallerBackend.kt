@@ -23,8 +23,9 @@ internal class InstallerBackendSelector(
     standard: StandardInstallerBackend,
     root: RootInstallerBackend,
     shizuku: ShizukuInstallerBackend,
+    privileged: PrivilegedInstallerBackend,
 ) {
-    private val backends = listOf(standard, root, shizuku).associateBy { it.mode }
+    private val backends = listOf(standard, root, shizuku, privileged).associateBy { it.mode }
 
     fun get(mode: InstallerMode): InstallerBackend =
         requireNotNull(backends[mode]) { "No installer backend registered for $mode" }

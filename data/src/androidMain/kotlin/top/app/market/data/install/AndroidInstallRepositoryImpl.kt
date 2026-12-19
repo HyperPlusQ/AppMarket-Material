@@ -64,6 +64,10 @@ internal class AndroidInstallRepositoryImpl(
         var access: PackageInstallerAccess? = null
         try {
             var mode = preferences.mode()
+            if (mode == InstallerMode.PRIVILEGED && !preferences.privilegedInstallerAvailable()) {
+                preferences.setMode(InstallerMode.STANDARD)
+                mode = InstallerMode.STANDARD
+            }
             if (mode == InstallerMode.THIRD_PARTY) {
                 val packageName = preferences.thirdPartyInstallerPackage()
                 val isAvailable = packageName.isNotBlank() && runCatching {
@@ -227,13 +231,9 @@ internal class AndroidInstallRepositoryImpl(
     }
 
     private suspend fun shouldRequestUserActionNotRequired(mode: InstallerMode): Boolean {
-        if (
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            mode != InstallerMode.STANDARD ||
-            !preferences.userActionNotRequiredConfigurable()
-        ) {
-            return false
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        if (mode == InstallerMode.PRIVILEGED) return preferences.privilegedInstallerAvailable()
+        if (mode != InstallerMode.STANDARD || !preferences.userActionNotRequiredConfigurable()) return false
         return preferences.userActionNotRequiredEnabled()
     }
 

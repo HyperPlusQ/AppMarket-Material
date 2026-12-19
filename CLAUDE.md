@@ -32,6 +32,11 @@ Android 应用商店客户端，包名根路径为 `top.app.market`。业务与�
   - 主内容使用 `MarketContentFrame` 居中并限制最大宽度（1120dp），宽屏留白由外层 `Box` 处理。
   - 页面水平边距推荐 20dp，卡片/区块间距推荐 12dp～16dp，页面底部留白 24dp～32dp。
   - 大屏使用 `LazyVerticalGrid` 自适应列数（`GridCells.Adaptive(minSize)`），窄屏使用单列 `LazyColumn`。
+- **导航与过渡**：
+  - 应用内页面栈统一使用 `MarketNavigation.kt` 的 `rememberMarketNavState` + `MarketNavHost`；禁止再新增 `BackHandler` / `onBackPressed` 绕过系统预测式返回。
+  - 系统返回手势的进度直接由 `SeekableTransitionState` 驱动；不要在页面或根容器内自行保存进度、绘制上一层背景或覆写动画。
+  - 应用详情必须在独立 `AppDetailActivity` 中打开（由 `MarketApplication` 配置 `ActivityEmbedding` 分屏）；主 Activity 内的页面跳转通过 `nav.push` / `nav.pop`。
+  - 列表到详情的共享视觉元素使用 `marketSharedBounds(key)`（当前用于今日文章封面）；新增共享元素时两端必须使用同一 key，并在两端保留稳定的 `AsyncImage`。
 - **动效**：优先使用 M3E 物理动效（`MaterialTheme.motionScheme`、`animateContentSize`、`AnimatedVisibility`、`Crossfade`）；避免自制高开销实时模糊。禁止引入第三方特效 UI 库替代原生组件。
 - **图标**：使用 `material-icons-extended`，语义图标与 Material Symbols / M3 规范一致；返回图标注意 RTL 镜像（`Icons.AutoMirrored.Filled.ArrowBack`）。
 - **AMOLED**：深色纯黑仅在主题层覆盖 `background` / `surface` / 导航栏容器颜色；卡片与弹窗保持 Material 色彩层次，禁止手动把弹窗背景改死黑。

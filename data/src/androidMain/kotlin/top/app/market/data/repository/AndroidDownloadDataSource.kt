@@ -768,7 +768,7 @@ internal class AndroidDownloadDataSource(
         )
         val ResumablePhases = setOf(DownloadPhase.PAUSED, DownloadPhase.FAILED)
         val PendingResultPhases = setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION)
-        val PrivilegedModes = setOf(InstallerMode.ROOT, InstallerMode.SHIZUKU)
+        val PrivilegedModes = setOf(InstallerMode.ROOT, InstallerMode.SHIZUKU, InstallerMode.PRIVILEGED)
         const val PRIVILEGED_CONFIRM_TIMEOUT_MS = 30_000L
         const val STANDARD_CONFIRM_TIMEOUT_MS = 180_000L
         const val INSTALL_CONFIRM_INTERVAL_MS = 400L

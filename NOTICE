@@ -1,0 +1,14 @@
+AppMarket Material
+Copyright 2026 AppMarket Material contributors (HyperPlusQ)
+
+This product is a modified fork of AppMarket:
+  https://github.com/HSSkyBoy/AppMarket
+  Copyright 2026 Neko Beillc (HSSkyBoy) and AppMarket contributors
+
+Modifications include replacing the COUI / ColorOS 17 user interface with an
+Android native Jetpack Compose + Material 3 Expressive implementation, and
+refactoring navigation, predictive back and shared element transitions,
+setting/home/category layouts, and the privileged installer mode.
+
+The original and modified work are licensed under the Apache License, Version 2.0.
+See the LICENSE file for details.

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -20,11 +19,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
@@ -36,8 +30,8 @@ import top.app.market.resources.app_detail
 import top.app.market.ui.AppDetailScreen
 import top.app.market.ui.HistoricalVersionsScreen
 import top.app.market.ui.MarketTheme
-import top.app.market.ui.MarketPredictiveBackHandler
-import top.app.market.ui.MarketPredictiveBackSurface
+import top.app.market.ui.MarketNavHost
+import top.app.market.ui.rememberMarketNavState
 import top.app.market.viewmodel.ThemeSettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 
@@ -140,90 +134,39 @@ private fun DetailHost(
     initial: DetailRequest,
     onFinish: () -> Unit,
 ) {
-    val stack = remember { mutableStateListOf<DetailEntry>(DetailEntry.Detail(initial)) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_NONE) }
-
+    val nav = rememberMarketNavState<DetailEntry>(listOf(DetailEntry.Detail(initial)))
     fun goBack() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else onFinish()
+        if (nav.canGoBack) nav.pop() else onFinish()
     }
 
-    fun pushDetail(app: MarketAppInfo) {
-        stack.add(
-            DetailEntry.Detail(
-                DetailRequest(
-                    appId = app.appId,
-                    packageName = app.packageName,
-                    source = app.source,
-                    query = null,
-                ),
-            ),
-        )
-    }
-
-    fun pushHistory(app: MarketAppInfo) {
-        stack.add(DetailEntry.History(app))
-    }
-
-    MarketPredictiveBackHandler(
-        enabled = stack.size > 1,
-        onProgress = { value, edge ->
-            progress = value
-            swipeEdge = edge
-        },
-        onBack = ::goBack,
-    )
-
-    val top = stack.last()
-    val activeProgress = if (stack.size > 1) progress else 0f
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (activeProgress > 0f && stack.size > 1) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                DetailEntryContent(
-                    entry = stack[stack.lastIndex - 1],
-                    onBack = {},
-                    onOpenApp = {},
-                    onOpenHistory = {},
+    MarketNavHost(state = nav, modifier = Modifier.fillMaxSize()) { entry ->
+        Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+            when (entry) {
+                is DetailEntry.Detail -> AppDetailScreen(
+                    appId = entry.request.appId,
+                    packageName = entry.request.packageName,
+                    source = entry.request.source,
+                    externalQuery = entry.request.query,
+                    onBack = ::goBack,
+                    onOpenApp = { app ->
+                        nav.push(
+                            DetailEntry.Detail(
+                                DetailRequest(
+                                    appId = app.appId,
+                                    packageName = app.packageName,
+                                    source = app.source,
+                                    query = null,
+                                ),
+                            ),
+                        )
+                    },
+                    onOpenHistory = { app -> nav.push(DetailEntry.History(app)) },
+                )
+                is DetailEntry.History -> HistoricalVersionsScreen(
+                    app = entry.app,
+                    onBack = ::goBack,
                 )
             }
-        }
-        MarketPredictiveBackSurface(
-            progress = activeProgress,
-            swipeEdge = swipeEdge,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            DetailEntryContent(
-                entry = top,
-                onBack = ::goBack,
-                onOpenApp = ::pushDetail,
-                onOpenHistory = ::pushHistory,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailEntryContent(
-    entry: DetailEntry,
-    onBack: () -> Unit,
-    onOpenApp: (MarketAppInfo) -> Unit,
-    onOpenHistory: (MarketAppInfo) -> Unit,
-) {
-    Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-        when (entry) {
-            is DetailEntry.Detail -> AppDetailScreen(
-                appId = entry.request.appId,
-                packageName = entry.request.packageName,
-                source = entry.request.source,
-                externalQuery = entry.request.query,
-                onBack = onBack,
-                onOpenApp = onOpenApp,
-                onOpenHistory = onOpenHistory,
-            )
-            is DetailEntry.History -> HistoricalVersionsScreen(
-                app = entry.app,
-                onBack = onBack,
-            )
         }
     }
 }

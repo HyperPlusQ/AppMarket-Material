@@ -248,6 +248,8 @@
     <string name="installer_mode_root">Root silent install</string>
     <string name="installer_mode_shizuku">Shizuku silent install</string>
     <string name="installer_mode_third_party">Third-party package installer</string>
+    <string name="installer_mode_privileged">System privileged</string>
+    <string name="installer_mode_privileged_unavailable">Unavailable on this device: requires a system app with silent install permissions</string>
     <string name="installer_mode_default_summary">System confirmation, silent when privileged</string>
     <string name="installer_mode_root_summary">Requires root permission</string>
     <string name="installer_mode_shizuku_summary">Requires a running and authorized Shizuku service</string>

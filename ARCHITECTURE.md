@@ -70,6 +70,7 @@ app:android ---> app:shared ---> domain
 
 - **设计体系**：全部 UI 位于 `app/android/src/main/kotlin/top/app/market/ui/`，基于 **Jetpack Compose + Material 3 Expressive**（`MaterialExpressiveTheme`、`WideNavigationRail`、`ShortNavigationBar`、Expressive 字体与形状），不再使用 COUI 或 Compose Multiplatform 桌面 UI。详细规范见 [CLAUDE.md](CLAUDE.md)。
 - **主题**：`Theme.kt` 提供 `MarketTheme`，支持系统动态取色、内置配色、自定义主色、深浅色与 AMOLED 纯黑；`ThemeSettingsViewModel` 持久化用户选择。
-- **导航**：`MarketApp.kt` 管理主 Tab（今日 / 应用 / 更新 / 搜索 / 设置）及二级页面（应用详情、分类浏览、已安装/可更新/已保存/下载中、更新历史、忽略列表、关于等）。窄屏底部 `ShortNavigationBar`，宽屏使用 `WideNavigationRail`。
+- **导航**：`MarketNavigation.kt` 提供以 `SeekableTransitionState` 为唯一进度来源的 `MarketNavHost`：系统预测式返回手势只更新过渡进度，提交后从当前进度继续完成动画，取消则从当前进度回退；页面栈不保存自定义动画进度。`MarketApp.kt` 管理主 Tab（今日 / 应用 / 更新 / 搜索 / 设置）及二级页面（分类浏览、今日文章、已安装/可更新/已保存/下载中、更新历史、忽略列表、关于等），侧边栏目的地组垂直居中；窄屏底部使用 `ShortNavigationBar`，宽屏使用 `WideNavigationRail`。应用详情由独立 `AppDetailActivity` 承载，平板上通过 `ActivityEmbedding` 与主界面并排显示，其内部页面栈同样复用 `MarketNavHost`。
+- **过渡**：`MarketNavHost` 在 `SharedTransitionLayout` 中组合 `transition.AnimatedContent`，今日文章列表与文章头图通过共享元素 `marketSharedBounds` 平滑衔接；不再为页面返回编写自定义背景预览或手动位移/透明度动画。
 - **页面组件**：`Components.kt` 提供 `MarketContentFrame`（宽屏最大宽度 1120dp 居中）、`MarketTopBar`、`MarketPageHeader`、`AppIcon`、`AppListRow`、`MarketCard`、空态与加载态；各业务页（`HomeScreen.kt`、`CategoryScreen.kt`、`DetailScreen.kt`、`LibraryScreens.kt`、`SettingsScreen.kt`）组合这些组件实现 M3E 页面。
 - **状态**：UI 只订阅 ViewModel 暴露的 `StateFlow`（`collectAsStateWithLifecycle`），并调用其 Action 方法；下载、安装、更新与持久化逻辑仍由现有 ViewModel / Repository 层完成。

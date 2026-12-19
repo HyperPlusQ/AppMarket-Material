@@ -44,6 +44,7 @@ class DesktopInstallerPreferencesRepositoryImpl : InstallerPreferencesRepository
     override fun userActionNotRequiredConfigurable(): Boolean = false
     override suspend fun userActionNotRequiredEnabled(): Boolean = false
     override suspend fun setUserActionNotRequiredEnabled(enabled: Boolean) {}
+    override fun privilegedInstallerAvailable(): Boolean = false
     override fun deltaUpdateSupported(): Boolean = false
     override suspend fun deltaUpdateEnabled(): Boolean = false
     override suspend fun setDeltaUpdateEnabled(enabled: Boolean) {}

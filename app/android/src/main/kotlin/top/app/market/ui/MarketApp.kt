@@ -1,8 +1,14 @@
 package top.app.market.ui
 
-import androidx.activity.BackEventCompat
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Search
@@ -18,25 +25,24 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +52,7 @@ import top.app.market.domain.model.market.AppCategory
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketAppInfo
 import top.app.market.domain.model.market.MarketLink
+import top.app.market.domain.model.today.TodayFeaturedItem
 import top.app.market.resources.Res
 import top.app.market.resources.nav_apps
 import top.app.market.resources.nav_search
@@ -62,8 +69,9 @@ private enum class MainTab(val key: String, val icon: ImageVector) {
 }
 
 private sealed interface Screen {
-    data class Category(val category: AppCategory) : Screen
-    data object Article : Screen
+    data object Main : Screen
+    data class Category(val category: AppCategory, val sharedKey: String? = null) : Screen
+    data class Article(val item: TodayFeaturedItem) : Screen
     data object Installed : Screen
     data object Downloads : Screen
     data object Saved : Screen
@@ -85,37 +93,18 @@ fun MarketApp(
     onExternalDownloadsConsumed: () -> Unit,
 ) {
     val context = LocalContext.current
-    val stack = remember { mutableStateListOf<Screen>() }
+    val nav = rememberMarketNavState<Screen>(listOf(Screen.Main))
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.TODAY.key) }
     var pendingSearch by remember { mutableStateOf<String?>(null) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_NONE) }
-
-    fun resetBack() {
-        backProgress = 0f
-        backEdge = BackEventCompat.EDGE_NONE
-    }
-
-    fun push(screen: Screen) {
-        stack.add(screen)
-    }
 
     fun openApp(app: MarketAppInfo) {
         context.startActivity(AppDetailActivity.intent(context, app))
     }
 
-    fun goBack() {
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+    fun selectTab(tab: String) {
+        selectedTab = tab
+        nav.reset(listOf(Screen.Main))
     }
-
-    MarketPredictiveBackHandler(
-        enabled = stack.isNotEmpty(),
-        onProgress = { progress, edge ->
-            backProgress = progress
-            backEdge = edge
-        },
-        onBack = ::goBack,
-    )
 
     LaunchedEffect(externalDetailLink, externalDetailQuery) {
         val link = externalDetailLink ?: return@LaunchedEffect
@@ -136,73 +125,35 @@ fun MarketApp(
     LaunchedEffect(externalSearchKeyword) {
         val keyword = externalSearchKeyword ?: return@LaunchedEffect
         pendingSearch = keyword
-        selectedTab = MainTab.SEARCH.key
-        stack.clear()
-        resetBack()
+        selectTab(MainTab.SEARCH.key)
     }
 
     LaunchedEffect(externalOpenDownloads) {
         if (!externalOpenDownloads) return@LaunchedEffect
-        stack.clear()
-        push(Screen.Downloads)
+        selectedTab = MainTab.TODAY.key
+        nav.reset(listOf(Screen.Main, Screen.Downloads))
         onExternalDownloadsConsumed()
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        val top = stack.lastOrNull()
-        val progress = if (top != null) backProgress else 0f
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (top != null && progress > 0f) {
-                val previous = stack.getOrNull(stack.lastIndex - 1)
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (previous != null) {
-                        ScreenContent(screen = previous, onBack = {}, onOpenApp = {})
-                    } else {
-                        MainShell(
-                            selectedTab = selectedTab,
-                            onSelectTab = { tab ->
-                                selectedTab = tab
-                                stack.clear()
-                                resetBack()
-                            },
-                            pendingSearch = pendingSearch,
-                            onPendingSearchConsumed = {
-                                pendingSearch = null
-                                externalSearchKeyword?.let(onExternalSearchConsumed)
-                            },
-                            onOpenApp = ::openApp,
-                            onOpenScreen = ::push,
-                        )
-                    }
-                }
-            }
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (top != null) {
-                    MarketPredictiveBackSurface(
-                        progress = progress,
-                        swipeEdge = backEdge,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        ScreenContent(screen = top, onBack = ::goBack, onOpenApp = ::openApp)
-                    }
-                } else {
-                    MainShell(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            selectedTab = tab
-                            stack.clear()
-                            resetBack()
-                        },
-                        pendingSearch = pendingSearch,
-                        onPendingSearchConsumed = {
-                            pendingSearch = null
-                            externalSearchKeyword?.let(onExternalSearchConsumed)
-                        },
-                        onOpenApp = ::openApp,
-                        onOpenScreen = ::push,
-                    )
-                }
-            }
+    MarketNavHost(
+        state = nav,
+        modifier = Modifier.fillMaxSize(),
+        opaqueBackground = false,
+    ) { screen ->
+        when (screen) {
+            Screen.Main -> MainShell(
+                selectedTab = selectedTab,
+                onSelectTab = ::selectTab,
+                pendingSearch = pendingSearch,
+                onPendingSearchConsumed = {
+                    pendingSearch = null
+                    externalSearchKeyword?.let(onExternalSearchConsumed)
+                },
+                onOpenApp = ::openApp,
+                onOpenScreen = nav::push,
+                onOpenArticle = { item -> nav.push(Screen.Article(item)) },
+            )
+            else -> ScreenContent(screen = screen, onBack = nav::pop, onOpenApp = ::openApp)
         }
     }
 }
@@ -212,42 +163,116 @@ private fun ScreenContent(
     screen: Screen,
     onBack: () -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
+    applySystemBarsPadding: Boolean = true,
 ) {
-    Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-        when (screen) {
-            is Screen.Category -> CategoryScreen(
-                category = screen.category,
-                onBack = onBack,
-                onOpenApp = onOpenApp,
-            )
-            Screen.Article -> TodayArticleScreen(
-                onBack = onBack,
-                onOpenApp = onOpenApp,
-            )
-            Screen.Installed -> InstalledAppsScreen(
-                onBack = onBack,
-                onOpenApp = onOpenApp,
-            )
-            Screen.Downloads -> DownloadingAppsScreen(
-                onBack = onBack,
-            )
-            Screen.Saved -> SavedPackagesScreen(
-                onBack = onBack,
-            )
-            Screen.ManualUpdate -> ManualUpdateScreen(
-                onBack = onBack,
-                onOpenApp = onOpenApp,
-            )
-            Screen.Ignored -> IgnoredAppsScreen(
-                onBack = onBack,
-            )
-            Screen.UpdateHistory -> UpdateHistoryScreen(
-                onBack = onBack,
-            )
-            Screen.DeviceProfile -> DeviceProfileScreen(
-                onBack = onBack,
-            )
-            Screen.About -> AboutScreen(onBack = onBack)
+    val pageKey = when (screen) {
+        is Screen.Category -> screen.sharedKey
+        is Screen.Article -> todayPageKey(screen.item)
+        else -> null
+    }
+    val sharedModifier = if (pageKey != null) {
+        Modifier.marketSharedBounds(pageKey, RectangleShape)
+    } else {
+        Modifier
+    }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(sharedModifier)
+                .background(MaterialTheme.colorScheme.background)
+                .then(if (applySystemBarsPadding) Modifier.systemBarsPadding() else Modifier),
+        ) {
+            when (screen) {
+                Screen.Main -> Unit
+                is Screen.Category -> CategoryScreen(
+                    category = screen.category,
+                    onBack = onBack,
+                    onOpenApp = onOpenApp,
+                )
+                is Screen.Article -> TodayArticleScreen(
+                    preview = screen.item,
+                    onBack = onBack,
+                    onOpenApp = onOpenApp,
+                )
+                Screen.Installed -> InstalledAppsScreen(
+                    onBack = onBack,
+                    onOpenApp = onOpenApp,
+                )
+                Screen.Downloads -> DownloadingAppsScreen(
+                    onBack = onBack,
+                )
+                Screen.Saved -> SavedPackagesScreen(
+                    onBack = onBack,
+                )
+                Screen.ManualUpdate -> ManualUpdateScreen(
+                    onBack = onBack,
+                    onOpenApp = onOpenApp,
+                )
+                Screen.Ignored -> IgnoredAppsScreen(
+                    onBack = onBack,
+                )
+                Screen.UpdateHistory -> UpdateHistoryScreen(
+                    onBack = onBack,
+                )
+                Screen.DeviceProfile -> DeviceProfileScreen(
+                    onBack = onBack,
+                )
+                Screen.About -> AboutScreen(onBack = onBack)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRoute(onOpenScreen: (Screen) -> Unit) {
+    SettingsScreen(
+        onOpenInstalled = { onOpenScreen(Screen.Installed) },
+        onOpenDownloads = { onOpenScreen(Screen.Downloads) },
+        onOpenSaved = { onOpenScreen(Screen.Saved) },
+        onOpenManualUpdate = { onOpenScreen(Screen.ManualUpdate) },
+        onOpenIgnored = { onOpenScreen(Screen.Ignored) },
+        onOpenUpdateHistory = { onOpenScreen(Screen.UpdateHistory) },
+        onOpenDeviceProfile = { onOpenScreen(Screen.DeviceProfile) },
+        onOpenAbout = { onOpenScreen(Screen.About) },
+    )
+}
+
+@Composable
+private fun SettingsTabLayout(
+    twoPane: Boolean,
+    detail: Screen?,
+    onDetailChange: (Screen?) -> Unit,
+    onOpenApp: (MarketAppInfo) -> Unit,
+    onOpenScreen: (Screen) -> Unit,
+) {
+    if (!twoPane) {
+        SettingsRoute(onOpenScreen = onOpenScreen)
+        return
+    }
+    BackHandler(enabled = detail != null) {
+        onDetailChange(null)
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val leftWidth by animateDpAsState(
+            targetValue = if (detail != null) maxWidth * 0.5f else maxWidth,
+            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            label = "settings-left-pane-width",
+        )
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.width(leftWidth).fillMaxHeight()) {
+                SettingsRoute(onOpenScreen = onDetailChange)
+            }
+            if (detail != null) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    ScreenContent(
+                        screen = detail,
+                        onBack = { onDetailChange(null) },
+                        onOpenApp = onOpenApp,
+                        applySystemBarsPadding = false,
+                    )
+                }
+            }
         }
     }
 }
@@ -261,8 +286,18 @@ private fun MainShell(
     onPendingSearchConsumed: () -> Unit,
     onOpenApp: (MarketAppInfo) -> Unit,
     onOpenScreen: (Screen) -> Unit,
+    onOpenArticle: (TodayFeaturedItem) -> Unit,
 ) {
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val configuration = LocalConfiguration.current
+    val wide = configuration.screenWidthDp >= 600
+    val twoPaneSettings = configuration.screenWidthDp >= 840
+    var settingsDetail by remember { mutableStateOf<Screen?>(null) }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != MainTab.SETTINGS.key) {
+            settingsDetail = null
+        }
+    }
 
     @Composable
     fun tabLabel(tab: MainTab): String = when (tab) {
@@ -276,7 +311,14 @@ private fun MainShell(
     val content: @Composable () -> Unit = {
         when (selectedTab) {
             MainTab.APPS.key -> AppsTab(
-                onOpenCategory = { onOpenScreen(Screen.Category(it)) },
+                onOpenCategory = { category, fromHub ->
+                    onOpenScreen(
+                        Screen.Category(
+                            category = category,
+                            sharedKey = if (fromHub) categoryHubKey(category) else null,
+                        ),
+                    )
+                },
                 onOpenApp = onOpenApp,
             )
             MainTab.UPDATES.key -> UpdatesTab(onOpenApp = onOpenApp)
@@ -285,18 +327,17 @@ private fun MainShell(
                 initialQuery = pendingSearch,
                 onInitialQueryConsumed = onPendingSearchConsumed,
             )
-            MainTab.SETTINGS.key -> SettingsScreen(
-                onOpenInstalled = { onOpenScreen(Screen.Installed) },
-                onOpenDownloads = { onOpenScreen(Screen.Downloads) },
-                onOpenSaved = { onOpenScreen(Screen.Saved) },
-                onOpenManualUpdate = { onOpenScreen(Screen.ManualUpdate) },
-                onOpenIgnored = { onOpenScreen(Screen.Ignored) },
-                onOpenUpdateHistory = { onOpenScreen(Screen.UpdateHistory) },
-                onOpenDeviceProfile = { onOpenScreen(Screen.DeviceProfile) },
-                onOpenAbout = { onOpenScreen(Screen.About) },
-            )
+            MainTab.SETTINGS.key -> {
+                SettingsTabLayout(
+                    twoPane = twoPaneSettings,
+                    detail = settingsDetail,
+                    onDetailChange = { settingsDetail = it },
+                    onOpenApp = onOpenApp,
+                    onOpenScreen = onOpenScreen,
+                )
+            }
             else -> TodayTab(
-                onOpenArticle = { _ -> onOpenScreen(Screen.Article) },
+                onOpenArticle = onOpenArticle,
                 onOpenApp = onOpenApp,
             )
         }
@@ -318,6 +359,7 @@ private fun MainShell(
                     windowInsets = WindowInsets(0, 0, 0, 0),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
+                    Spacer(Modifier.weight(1f))
                     MainTab.entries.forEach { tab ->
                         NavigationRailItem(
                             selected = selectedTab == tab.key,
@@ -327,6 +369,7 @@ private fun MainShell(
                             alwaysShowLabel = true,
                         )
                     }
+                    Spacer(Modifier.weight(1f))
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) { content() }
             }

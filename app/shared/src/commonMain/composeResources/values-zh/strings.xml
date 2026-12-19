@@ -249,6 +249,8 @@
     <string name="installer_mode_root">Root 静默安装</string>
     <string name="installer_mode_shizuku">Shizuku 静默安装</string>
     <string name="installer_mode_third_party">第三方包安装器</string>
+    <string name="installer_mode_privileged">系统特权</string>
+    <string name="installer_mode_privileged_unavailable">当前设备不可用：需要系统应用并具备静默安装权限</string>
     <string name="installer_mode_default_summary">系统确认安装，有系统权限时静默</string>
     <string name="installer_mode_root_summary">需要 root 权限</string>
     <string name="installer_mode_shizuku_summary">需要 Shizuku 正在运行并已授权</string>
