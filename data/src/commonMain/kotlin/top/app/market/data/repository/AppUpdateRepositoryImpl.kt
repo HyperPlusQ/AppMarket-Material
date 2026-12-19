@@ -84,7 +84,8 @@ class AppUpdateRepositoryImpl(
     }
 
     companion object {
-        private const val GITHUB_API_URL = "https://api.github.com/repos/HSSkyBoy/AppMarket/releases/latest"
+        internal const val GITHUB_API_URL =
+            "https://api.github.com/repos/HyperPlusQ/AppMarket-Material/releases/latest"
         private const val MIRROR_PREFIX = "https://gh-proxy.com/"
 
         internal fun isNewerVersion(remote: String, local: String): Boolean {

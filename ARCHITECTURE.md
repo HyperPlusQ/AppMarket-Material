@@ -38,7 +38,7 @@ app:android ---> app:shared ---> domain
   - **历史版本**：全来源详情页统一提供「历史版本」入口，非豌豆荚来源按包名自动匹配豌豆荚历史版本库。
   - **商店链接识别**：`MarketLinkParser` 统一解析 `appmarket://`、`coolmarket://`、`mimarket://`、`taptap://` 等 Scheme 及主流商店网页链接，并联网展开华为短链（`url.cloud.huawei.com`）。
   - **详情预加载**：列表可见项通过 `AppDetailPreloadManager` 做有界后台预取，结合列表占位数据即时进入详情页。
-  - **应用内更新**：`AppUpdateRepository` 请求 GitHub Releases API 比较版本，区分网络/限流异常与「已是最新」，弹窗提供镜像加速与官方直连双通道。
+  - **应用内更新**：`AppUpdateRepository` 请求本仓库 `HyperPlusQ/AppMarket-Material` 的 GitHub Releases API 比较版本，区分网络/限流异常与「已是最新」；设置页手动检查，发现新版本后弹窗展示更新说明，并通过浏览器下载 Release 中的 APK。
 
 ---
 
